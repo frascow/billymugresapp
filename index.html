@@ -72,6 +72,29 @@
     details[open] summary .chev { transform: rotate(180deg); }
     .chev { transition: transform 0.18s ease; }
 
+    .btn-busy-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .btn-busy-dot {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 9999px;
+      background-color: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.9);
+      animation: cultPulseDot 0.9s infinite ease-in-out;
+      flex-shrink: 0;
+    }
+    @keyframes cultPulseDot {
+      0%, 100% { transform: scale(0.85); opacity: 0.65; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+    .btn-busy-active {
+      outline: 2px solid rgba(56, 189, 248, 0.75);
+      outline-offset: 1px;
+    }
+
     .cult-icon {
       width: 20px;
       height: 20px;
@@ -375,7 +398,7 @@
               <button id="btn-redo" type="button" onclick="redoSongChange()" disabled title="Rehacer (Ctrl+Y)" class="px-2.5 py-1.5 rounded-lg hover:bg-amber-500/15 disabled:opacity-35">↷</button>
             </div>
             <button type="button" onclick="openSongVersionsModal()" title="Historial de versiones de esta canción" class="th-input border hover:border-amber-500 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl">📜 Versiones (<span id="song-versions-count-lbl">0</span>)</button>
-            <button type="button" onclick="saveCurrentProject(true, true)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl shadow-sm">💾 Guardar en Nube</button>
+            <button type="button" id="btn-save-cloud" onclick="saveCurrentProject(true, true, this)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl shadow-sm">💾 Guardar en Nube</button>
             <button type="button" onclick="createNewSong()" class="th-input border hover:border-amber-500 text-xs sm:text-sm font-semibold px-3 sm:px-3.5 py-2 rounded-xl">✨ Tema Nuevo</button>
           </div>
         </div>
@@ -393,141 +416,125 @@
         </div>
       </section>
 
-      <!-- 1. RUEDA BASE (COMPOSITOR) -->
-      <section class="th-card border rounded-2xl p-3.5 sm:p-5 shadow-md space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span class="text-xs font-mono-code uppercase tracking-wider th-accent font-bold">Paso 1 • Compositor</span>
-            <h2 class="font-serif-title text-xl font-bold">Rueda Base de Acordes</h2>
+      <!-- 1. ESTUDIO DE TOMAS Y NOTAS DE LA CANCIÓN (DESPLEGABLE) -->
+      <details class="th-card border rounded-2xl shadow-md overflow-hidden" open>
+        <summary class="px-3.5 sm:px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-amber-500/5">
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="font-serif-title text-lg sm:text-xl font-bold truncate">🎙️ Grabaciones y Notas (<span id="takes-count-lbl">0</span>)</h2>
           </div>
-          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <span class="chev th-muted font-bold shrink-0">▼</span>
+        </summary>
+        <div class="px-3.5 sm:px-5 pb-4 pt-3 border-t space-y-4" style="border-color: var(--border-main);">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <span id="rec-timer" class="font-mono-code font-bold text-sm px-3 py-1.5 rounded-xl th-subcard border th-accent">00:00</span>
+              <button type="button" id="btn-rec-start" onclick="startMicRecording(false)" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">● Grabar Solo Mic</button>
+              <button type="button" id="btn-rec-karaoke" onclick="startMicRecording(true)" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">●▶ Grabar + Play Karaoke</button>
+              <button type="button" id="btn-rec-stop" onclick="stopMicRecording()" disabled class="th-input border px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold disabled:opacity-40">■ Parar</button>
+              <label class="th-input border hover:border-amber-500 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1.5">
+                <span>📁 Subir Audio</span>
+                <input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" multiple onchange="handleUploadTakes(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="toggleAttachFromDrivePanel()" class="th-input border hover:border-amber-500 th-accent font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm inline-flex items-center gap-1.5">
+                <span>☁️ Desde Drive</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="attach-from-drive-panel" class="hidden th-subcard border border-amber-500/40 rounded-2xl p-3.5 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="th-accent">☁️ Añadir audio existente desde Google Drive</strong>
+              <button type="button" onclick="toggleAttachFromDrivePanel(false)" class="th-input border px-2 py-0.5 rounded-lg font-bold">✕</button>
+            </div>
+            <div id="drive-library-picker-wrap" class="space-y-1.5"></div>
+            <form onsubmit="event.preventDefault(); attachTakeFromDriveInput();" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="attach-drive-name-inp" type="text" placeholder="Nombre de la toma (opcional)" class="sm:col-span-4 th-input border rounded-xl px-3 py-2 text-xs font-semibold" />
+              <input id="attach-drive-url-inp" type="text" placeholder="Pega enlace de Drive (https://drive.google.com/file/d/...)" class="sm:col-span-6 th-input border rounded-xl px-3 py-2 text-xs font-mono-code" />
+              <button type="submit" class="sm:col-span-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-2 rounded-xl">Adjuntar</button>
+            </form>
+          </div>
+
+          <div class="space-y-4">
+            <div class="th-subcard border rounded-2xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <span id="rec-status-msg" class="font-bold th-muted truncate">Listo para grabar micrófono</span>
+                <span id="rec-level-lbl" class="font-mono-code font-bold th-accent shrink-0">0%</span>
+              </div>
+              <canvas id="rec-oscilloscope" class="w-full h-16 rounded-xl border border-stone-800 bg-black/25 block"></canvas>
+              <div class="w-full h-2 rounded-full bg-stone-800 overflow-hidden">
+                <div id="rec-meter-fill" class="h-full bg-rose-500 transition-all duration-100" style="width: 0%"></div>
+              </div>
+              <div id="song-takes-list" class="space-y-2.5 min-h-[160px] max-h-[34rem] resize-y overflow-y-auto pr-1"></div>
+            </div>
+
+            <details class="th-subcard border rounded-2xl overflow-hidden" open>
+              <summary class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-amber-500/5">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold uppercase th-muted">Teleprompter de Estructura</span>
+                  <span class="chev th-muted font-bold text-xs">▼</span>
+                </div>
+                <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+                  <button type="button" id="btn-tele-autoscroll" onclick="toggleTeleprompterAutoScroll()" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg text-[11px] font-bold">📜 Auto-Scroll: OFF</button>
+                  <select id="tele-scroll-speed" onchange="onTeleprompterSpeedChange()" class="th-input border rounded-lg px-2 py-1 text-[11px] font-bold">
+                    <option value="1">1x</option>
+                    <option value="2" selected>2x</option>
+                    <option value="3">3x</option>
+                  </select>
+                </div>
+              </summary>
+              <div class="px-3.5 pb-3.5 pt-2 border-t" style="border-color: var(--border-main);">
+                <div id="rec-structure-guide" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+
+      <!-- NOTAS DE ESTA CANCIÓN (DESPLEGABLE VISIBLE) -->
+      <details class="th-card border rounded-2xl shadow-md overflow-hidden" open>
+        <summary class="px-3.5 sm:px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-amber-500/5">
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="font-serif-title text-lg sm:text-xl font-bold truncate">📝 Notas de esta Canción (<span id="song-notes-count-lbl">0</span>)</h2>
+            <span class="text-xs th-muted hidden sm:inline">• Autor activo: <strong id="notes-active-author-lbl" class="th-accent">Culto</strong></span>
+          </div>
+          <span class="chev th-muted font-bold shrink-0">▼</span>
+        </summary>
+        <div class="px-3.5 sm:px-5 pb-4 pt-3 border-t space-y-2.5" style="border-color: var(--border-main);">
+          <form onsubmit="event.preventDefault(); addSongNote();" class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="song-note-input"
+              type="text"
+              placeholder="Escribe una nota sobre arreglos, entrada, tono, letra..."
+              class="flex-1 th-input border rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:border-amber-500"
+            />
+            <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold px-4 py-2 rounded-xl text-xs sm:text-sm shrink-0">+ Añadir Nota</button>
+          </form>
+          <div id="song-notes-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-0.5"></div>
+        </div>
+      </details>
+
+      <!-- 2. RUEDA BASE DE ACORDES (DESPLEGABLE) -->
+      <details class="th-card border rounded-2xl shadow-md overflow-hidden" open>
+        <summary class="px-3.5 sm:px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-amber-500/5">
+          <h2 class="font-serif-title text-lg sm:text-xl font-bold truncate">🎸 Rueda Base de Acordes</h2>
+          <span class="chev th-muted font-bold shrink-0">▼</span>
+        </summary>
+        <div class="px-3.5 sm:px-5 pb-4 pt-3 border-t space-y-4" style="border-color: var(--border-main);">
+          <div class="flex flex-wrap items-center justify-end gap-2 w-full">
             <select id="base-quick-chord-select" onchange="appendQuickChordFromSelect(this)" class="th-input border rounded-xl px-3 py-2 text-xs sm:text-sm font-bold th-accent max-w-full"></select>
             <button type="button" onclick="insertSilenceToBase()" class="th-input border hover:border-amber-500 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl">+ 🔇 NC</button>
             <button type="button" id="btn-play-base" onclick="togglePlayBase()" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm">▶ Escuchar Rueda</button>
           </div>
-        </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <input
-            id="base-chords-input"
-            type="text"
-            oninput="onBaseInputChange()"
-            placeholder="Ej: D5 - G - A - D5"
-            class="sm:col-span-6 font-mono-code text-base font-bold th-input border rounded-xl px-3.5 py-2.5 th-accent"
-          />
-          <select id="base-style-select" onchange="onBaseConfigChange(true)" class="sm:col-span-3 th-input border rounded-xl px-2.5 py-2.5 text-sm font-semibold">
-            <option value="folk">🪕 Folk Boom-Chick</option>
-            <option value="bumditty">🪕 Ban-Ditty</option>
-            <option value="gallop">🐎 Galope a Caballo</option>
-            <option value="country">🤠 Country Train</option>
-            <option value="swing">🎷 Swing Atresillado</option>
-            <option value="foxtrot">🎩 Foxtrot Vintage</option>
-            <option value="circus">🎪 Circus / Oom-Pah</option>
-            <option value="gypsy">🎻 Gypsy Manouche</option>
-            <option value="ragtime">🎹 Ragtime / Dixieland</option>
-            <option value="polka">🪗 Polka Saltarina</option>
-            <option value="offbeat">⚡ Contratiempo / Ska-Folk</option>
-            <option value="reggae">🌴 Reggae / Skank</option>
-            <option value="punkfolk">🔥 Folk-Punk a Contra</option>
-            <option value="cumbia">💃 Cumbia / Marcha a Contra</option>
-            <option value="bluegrass">🔥 Bluegrass Chop</option>
-            <option value="strum">🎸 Rasgueo Abierto</option>
-            <option value="arpeggio">✨ Arpegio Folk</option>
-            <option value="quarterMute">🔇 Seco de Negra</option>
-            <option value="quarterPower">⚡ Negras con Fuerza</option>
-            <option value="waltz">💃 Vals 3/4</option>
-            <option value="jig">🍀 Jig 6/8</option>
-            <option value="balkan">🎺 Balkan / Klezmer</option>
-            <option value="rumba">🔥 Rumba Acústica</option>
-            <option value="boogie">🚂 Boogie Shuffle</option>
-            <option value="secondline">🥁 Second Line NOLA</option>
-            <option value="calypso">🏝️ Calypso / Isleno</option>
-            <option value="tarantella">🕷️ Tarantella Frenética</option>
-            <option value="western">🌵 Western Cavalcade</option>
-            <option value="funkchop">⚡ Funk Chop Sincopado</option>
-            <option value="marche">🥁 Marcha Redoble</option>
-          </select>
-          <select id="base-timesig-select" onchange="onBaseConfigChange(false)" class="sm:col-span-1 th-input border rounded-xl px-2 py-2.5 text-sm font-bold text-center">
-            <option value="4/4">4/4</option>
-            <option value="3/4">3/4</option>
-            <option value="6/8">6/8</option>
-            <option value="2/4">2/4</option>
-          </select>
-          <input
-            id="base-bpm-input"
-            type="number"
-            min="40"
-            max="260"
-            value="112"
-            oninput="onBaseConfigChange(false)"
-            onchange="onBaseConfigChange(false)"
-            class="sm:col-span-2 th-input border rounded-xl px-2.5 py-2.5 text-sm font-bold text-center"
-          />
-        </div>
-        <div id="base-style-desc" class="text-xs font-mono-code th-muted bg-amber-500/5 border border-amber-500/20 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
-          <span class="min-w-0 break-words">Patrón: <strong class="th-accent">1 (Bajo) • 2 (Rasgueo) • 3 (Bajo) • 4 (Rasgueo)</strong></span>
-          <button type="button" onclick="previewCurrentStylePattern()" class="th-accent font-bold hover:underline shrink-0">🔊 Probar patrón</button>
-        </div>
-
-        <div id="base-chords-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-3"></div>
-
-        <div class="flex flex-wrap items-center gap-2 pt-2 border-t" style="border-color: var(--border-main);">
-          <select id="base-role-select" class="th-input border rounded-xl px-3 py-2.5 text-sm font-bold w-full sm:w-auto">
-            <option value="Estrofa">Estrofa</option>
-            <option value="Estribillo">Estribillo</option>
-            <option value="Puente">Puente</option>
-            <option value="Intro">Intro</option>
-            <option value="Solo">Solo</option>
-            <option value="Outro">Outro</option>
-          </select>
-          <button type="button" onclick="addBaseToStructure()" class="flex-1 min-w-[180px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm text-sm">+ Añadir a Estructura ↓</button>
-          <button type="button" onclick="addBreakSectionToStructure()" class="th-input border hover:border-amber-500 font-bold py-2.5 px-3.5 rounded-xl text-sm">+ 🔇 Corte</button>
-          <button type="button" onclick="saveBaseToBank()" class="th-input border hover:border-amber-500 font-bold py-2.5 px-3.5 rounded-xl text-sm">★ Guardar en Banco</button>
-        </div>
-      </section>
-
-      <!-- 2. ESTRUCTURA Y KARAOKE -->
-      <section class="th-card border rounded-2xl p-3.5 sm:p-5 shadow-md space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <span class="text-xs font-mono-code uppercase tracking-wider text-emerald-500 font-bold">Paso 2 • Estructura &amp; Karaoke</span>
-            <h2 class="font-serif-title text-xl font-bold">Mapa de la Canción</h2>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <div class="inline-flex items-center th-input border rounded-xl p-0.5 text-xs font-bold max-w-full" title="Ajustar BPM de todas las secciones">
-              <button type="button" onclick="adjustAllSectionsTempo(-5)" class="px-1.5 sm:px-2 py-1.5 rounded-lg hover:bg-amber-500/15">-5</button>
-              <button type="button" onclick="adjustAllSectionsTempo(-1)" class="px-1.5 sm:px-2 py-1.5 rounded-lg hover:bg-amber-500/15">-1</button>
-              <input
-                id="struct-bpm-input"
-                type="number"
-                min="40"
-                max="260"
-                value="112"
-                onchange="setAllSectionsTempo(this.value)"
-                class="w-12 sm:w-14 bg-transparent text-center font-mono-code font-extrabold th-accent focus:outline-none"
-                title="BPM maestro para todas las secciones"
-              />
-              <span class="text-[10px] font-mono-code th-muted pr-1">BPM</span>
-              <button type="button" onclick="adjustAllSectionsTempo(1)" class="px-1.5 sm:px-2 py-1.5 rounded-lg hover:bg-amber-500/15">+1</button>
-              <button type="button" onclick="adjustAllSectionsTempo(5)" class="px-1.5 sm:px-2 py-1.5 rounded-lg hover:bg-amber-500/15">+5</button>
-            </div>
-            <button
-              id="btn-struct-metro"
-              type="button"
-              onclick="toggleStructureMetronomeClick()"
-              title="Activar clic de metrónomo en todas las secciones al reproducir"
-              class="th-input border hover:border-amber-500 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1.5"
-            >
-              <span id="struct-metro-dot" class="w-2 h-2 rounded-full bg-stone-500"></span>
-              <span>⏱️ Clic: OFF</span>
-            </button>
-            <select
-              id="struct-all-style-select"
-              onchange="setAllSectionsStyle(this.value)"
-              title="Cambiar rasgueo de todas las secciones de la canción"
-              class="th-input border hover:border-amber-500 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-bold max-w-full"
-            >
-              <option value="">🎸 Rasgueo todas...</option>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input
+              id="base-chords-input"
+              type="text"
+              oninput="onBaseInputChange()"
+              placeholder="Ej: D5 - G - A - D5"
+              class="sm:col-span-6 font-mono-code text-base font-bold th-input border rounded-xl px-3.5 py-2.5 th-accent"
+            />
+            <select id="base-style-select" onchange="onBaseConfigChange(true)" class="sm:col-span-3 th-input border rounded-xl px-2.5 py-2.5 text-sm font-semibold">
               <option value="folk">🪕 Folk Boom-Chick</option>
               <option value="bumditty">🪕 Ban-Ditty</option>
               <option value="gallop">🐎 Galope a Caballo</option>
@@ -559,67 +566,184 @@
               <option value="funkchop">⚡ Funk Chop Sincopado</option>
               <option value="marche">🥁 Marcha Redoble</option>
             </select>
-            <button type="button" onclick="openVersionImporterModal('search')" class="th-input border border-amber-500/50 hover:border-amber-500 th-accent font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm">📥 Importar Versión</button>
-            <button type="button" id="btn-play-all" onclick="togglePlayAllStructure(-1)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-sm text-xs sm:text-sm">▶ Tocar Todo (Karaoke)</button>
+            <select id="base-timesig-select" onchange="onBaseConfigChange(false)" class="sm:col-span-1 th-input border rounded-xl px-2 py-2.5 text-sm font-bold text-center">
+              <option value="4/4">4/4</option>
+              <option value="3/4">3/4</option>
+              <option value="6/8">6/8</option>
+              <option value="2/4">2/4</option>
+            </select>
+            <input
+              id="base-bpm-input"
+              type="number"
+              min="40"
+              max="260"
+              value="112"
+              oninput="onBaseConfigChange(false)"
+              onchange="onBaseConfigChange(false)"
+              class="sm:col-span-2 th-input border rounded-xl px-2.5 py-2.5 text-sm font-bold text-center"
+            />
+          </div>
+          <div id="base-style-desc" class="text-xs font-mono-code th-muted bg-amber-500/5 border border-amber-500/20 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+            <span class="min-w-0 break-words">Patrón: <strong class="th-accent">1 (Bajo) • 2 (Rasgueo) • 3 (Bajo) • 4 (Rasgueo)</strong></span>
+            <button type="button" onclick="previewCurrentStylePattern()" class="th-accent font-bold hover:underline shrink-0">🔊 Probar patrón</button>
+          </div>
+
+          <div id="base-chords-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-3"></div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t" style="border-color: var(--border-main);">
+            <select id="base-role-select" class="th-input border rounded-xl px-3 py-2.5 text-sm font-bold w-full sm:w-auto">
+              <option value="Estrofa">Estrofa</option>
+              <option value="Estribillo">Estribillo</option>
+              <option value="Puente">Puente</option>
+              <option value="Intro">Intro</option>
+              <option value="Solo">Solo</option>
+              <option value="Outro">Outro</option>
+            </select>
+            <button type="button" onclick="addBaseToStructure()" class="flex-1 min-w-[180px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm text-sm">+ Añadir a Estructura ↓</button>
+            <button type="button" onclick="addBreakSectionToStructure()" class="th-input border hover:border-amber-500 font-bold py-2.5 px-3.5 rounded-xl text-sm">+ 🔇 Corte</button>
+            <button type="button" onclick="saveBaseToBank()" class="th-input border hover:border-amber-500 font-bold py-2.5 px-3.5 rounded-xl text-sm">★ Guardar en Banco</button>
           </div>
         </div>
+      </details>
 
-        <!-- Monitor Atril Karaoke -->
-        <div class="th-subcard border-2 border-amber-500/50 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div class="space-y-1 min-w-0 flex-1">
-            <div id="atril-sec-lbl" class="text-xs font-mono-code font-bold th-accent uppercase break-words">LISTO PARA TOCAR</div>
-            <div id="atril-meta-lbl" class="text-xs th-muted break-words">Pulsa ▶ Tocar Todo para seguir los acordes en modo karaoke</div>
-          </div>
-          <div class="flex items-center gap-3 sm:gap-4 shrink-0">
-            <div class="text-center">
-              <div id="atril-chord-big" class="font-serif-title text-3xl sm:text-5xl font-extrabold th-accent">--</div>
-              <div id="atril-chord-latin" class="text-xs sm:text-sm italic th-muted leading-tight">&nbsp;</div>
-              <div class="text-xs th-muted">Siguiente: <strong id="atril-next-lbl">--</strong></div>
+      <!-- 3. ESTRUCTURA (DESPLEGABLE + ESQUEMAS DE ACORDES PLEGABLES) -->
+      <details class="th-card border rounded-2xl shadow-md overflow-hidden" open>
+        <summary class="px-3.5 sm:px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-amber-500/5">
+          <h2 class="font-serif-title text-lg sm:text-xl font-bold truncate">🎼 Estructura</h2>
+          <span class="chev th-muted font-bold shrink-0">▼</span>
+        </summary>
+        <div class="px-3.5 sm:px-5 pb-4 pt-3 border-t space-y-4" style="border-color: var(--border-main);">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div class="inline-flex items-center th-input border rounded-xl p-0.5 text-xs font-bold max-w-full" title="Ajustar BPM de todas las secciones">
+                <button type="button" onclick="adjustAllSectionsTempo(-5)" class="px-1.5 sm:px-2 py-1.5 rounded-lg hover:bg-amber-500/15">-5</button>
+                <button type="button" onclick="adjustAllSectionsTempo(-1)" class="px-1.5 sm:px-2 py-1.5 rounded-lg hover:bg-amber-500/15">-1</button>
+                <input
+                  id="struct-bpm-input"
+                  type="number"
+                  min="40"
+                  max="260"
+                  value="112"
+                  onchange="setAllSectionsTempo(this.value)"
+                  class="w-12 sm:w-14 bg-transparent text-center font-mono-code font-extrabold th-accent focus:outline-none"
+                  title="BPM maestro para todas las secciones"
+                />
+                <span class="text-[10px] font-mono-code th-muted pr-1">BPM</span>
+                <button type="button" onclick="adjustAllSectionsTempo(1)" class="px-1.5 sm:px-2 py-1.5 rounded-lg hover:bg-amber-500/15">+1</button>
+                <button type="button" onclick="adjustAllSectionsTempo(5)" class="px-1.5 sm:px-2 py-1.5 rounded-lg hover:bg-amber-500/15">+5</button>
+              </div>
+              <button
+                id="btn-struct-diagrams"
+                type="button"
+                onclick="toggleStructureDiagrams()"
+                title="Mostrar u ocultar los diagramas de trastes para ver la estructura más compacta"
+                class="th-input border hover:border-amber-500 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1.5"
+              >
+                <span>🎸 Esquemas: Visibles</span>
+              </button>
+              <button
+                id="btn-struct-metro"
+                type="button"
+                onclick="toggleStructureMetronomeClick()"
+                title="Activar clic de metrónomo en todas las secciones al reproducir"
+                class="th-input border hover:border-amber-500 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1.5"
+              >
+                <span id="struct-metro-dot" class="w-2 h-2 rounded-full bg-stone-500"></span>
+                <span>⏱️ Clic: OFF</span>
+              </button>
+              <select
+                id="struct-all-style-select"
+                onchange="setAllSectionsStyle(this.value)"
+                title="Cambiar rasgueo de todas las secciones de la canción"
+                class="th-input border hover:border-amber-500 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-bold max-w-full"
+              >
+                <option value="">🎸 Rasgueo todas...</option>
+                <option value="folk">🪕 Folk Boom-Chick</option>
+                <option value="bumditty">🪕 Ban-Ditty</option>
+                <option value="gallop">🐎 Galope a Caballo</option>
+                <option value="country">🤠 Country Train</option>
+                <option value="swing">🎷 Swing Atresillado</option>
+                <option value="foxtrot">🎩 Foxtrot Vintage</option>
+                <option value="circus">🎪 Circus / Oom-Pah</option>
+                <option value="gypsy">🎻 Gypsy Manouche</option>
+                <option value="ragtime">🎹 Ragtime / Dixieland</option>
+                <option value="polka">🪗 Polka Saltarina</option>
+                <option value="offbeat">⚡ Contratiempo / Ska-Folk</option>
+                <option value="reggae">🌴 Reggae / Skank</option>
+                <option value="punkfolk">🔥 Folk-Punk a Contra</option>
+                <option value="cumbia">💃 Cumbia / Marcha a Contra</option>
+                <option value="bluegrass">🔥 Bluegrass Chop</option>
+                <option value="strum">🎸 Rasgueo Abierto</option>
+                <option value="arpeggio">✨ Arpegio Folk</option>
+                <option value="quarterMute">🔇 Seco de Negra</option>
+                <option value="quarterPower">⚡ Negras con Fuerza</option>
+                <option value="waltz">💃 Vals 3/4</option>
+                <option value="jig">🍀 Jig 6/8</option>
+                <option value="balkan">🎺 Balkan / Klezmer</option>
+                <option value="rumba">🔥 Rumba Acústica</option>
+                <option value="boogie">🚂 Boogie Shuffle</option>
+                <option value="secondline">🥁 Second Line NOLA</option>
+                <option value="calypso">🏝️ Calypso / Isleno</option>
+                <option value="tarantella">🕷️ Tarantella Frenética</option>
+                <option value="western">🌵 Western Cavalcade</option>
+                <option value="funkchop">⚡ Funk Chop Sincopado</option>
+                <option value="marche">🥁 Marcha Redoble</option>
+              </select>
+              <button type="button" id="btn-export-struct-mp3" onclick="exportStructureToMp3()" class="th-input border border-emerald-500/50 hover:border-emerald-500 text-emerald-400 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm">🎵 Exportar MP3</button>
+              <button type="button" onclick="openVersionImporterModal('search')" class="th-input border border-amber-500/50 hover:border-amber-500 th-accent font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm">📥 Importar Versión</button>
+              <button type="button" id="btn-play-all" onclick="togglePlayAllStructure(-1)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-sm text-xs sm:text-sm">▶ Tocar Todo (Karaoke)</button>
             </div>
-            <div id="atril-diagram-box" class="min-w-[68px] sm:min-w-[76px]"></div>
           </div>
-        </div>
 
-        <div id="structure-list" class="space-y-3"></div>
-      </section>
-
-      <!-- 3. GRABADORA DE TOMAS CON OSCILÓMETRO, INDEXEDDB Y DRIVE -->
-      <section class="th-card border rounded-2xl p-3.5 sm:p-5 shadow-md space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span class="text-xs font-mono-code uppercase tracking-wider text-rose-400 font-bold">Paso 3 • Estudio de Tomas</span>
-            <h2 class="font-serif-title text-xl font-bold">Grabar Toma mirando la Estructura (<span id="takes-count-lbl">0</span>)</h2>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <span id="rec-timer" class="font-mono-code font-bold text-sm px-3 py-1.5 rounded-xl th-subcard border th-accent">00:00</span>
-            <button type="button" id="btn-rec-start" onclick="startMicRecording(false)" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">● Grabar Solo Mic</button>
-            <button type="button" id="btn-rec-karaoke" onclick="startMicRecording(true)" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">●▶ Grabar + Play Karaoke</button>
-            <button type="button" id="btn-rec-stop" onclick="stopMicRecording()" disabled class="th-input border px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold disabled:opacity-40">■ Parar</button>
-            <label class="th-input border hover:border-amber-500 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1.5">
-              <span>📁 Subir Audio</span>
-              <input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" multiple onchange="handleUploadTakes(event)" class="hidden" />
-            </label>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div class="lg:col-span-6 th-subcard border rounded-2xl p-3.5 space-y-2.5">
-            <div class="text-xs font-bold uppercase th-muted">Teleprompter de Estructura Completa</div>
-            <div id="rec-structure-guide" class="space-y-2"></div>
-          </div>
-          <div class="lg:col-span-6 th-subcard border rounded-2xl p-3.5 space-y-3 lg:sticky lg:top-24">
-            <div class="flex items-center justify-between text-xs gap-2">
-              <span id="rec-status-msg" class="font-bold th-muted truncate">Listo para grabar micrófono</span>
-              <span id="rec-level-lbl" class="font-mono-code font-bold th-accent shrink-0">0%</span>
+          <!-- Monitor Atril Karaoke con Carrusel Anterior / Actual / Siguiente -->
+          <div class="th-subcard border-2 border-amber-500/50 rounded-2xl p-3.5 sm:p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5 min-w-0 flex-1">
+                <div id="atril-sec-lbl" class="text-xs font-mono-code font-bold th-accent uppercase break-words">LISTO PARA TOCAR</div>
+                <div id="atril-meta-lbl" class="text-xs th-muted break-words">Pulsa ▶ Tocar Todo para seguir los acordes en modo karaoke</div>
+              </div>
+              <div class="text-xs th-muted shrink-0">Siguiente: <strong id="atril-next-lbl">--</strong></div>
             </div>
-            <canvas id="rec-oscilloscope" class="w-full h-20 rounded-xl border border-stone-800 bg-black/25 block"></canvas>
-            <div class="w-full h-2 rounded-full bg-stone-800 overflow-hidden">
-              <div id="rec-meter-fill" class="h-full bg-rose-500 transition-all duration-100" style="width: 0%"></div>
+
+            <div class="grid grid-cols-12 items-center gap-2 pt-1">
+              <!-- Acordes anteriores (tenues a la izquierda) -->
+              <div class="col-span-3 flex items-center justify-end gap-1.5 sm:gap-2 overflow-hidden">
+                <div id="atril-prev2-box" class="hidden sm:flex flex-col items-center px-2 py-1.5 rounded-xl border border-stone-700/40 bg-black/15 opacity-30 scale-90 text-center min-w-[52px]">
+                  <span class="font-serif-title text-sm font-bold">--</span>
+                  <span class="text-[9px] italic th-muted">&nbsp;</span>
+                </div>
+                <div id="atril-prev1-box" class="flex flex-col items-center px-2.5 py-1.5 rounded-xl border border-stone-700/50 bg-black/20 opacity-55 scale-95 text-center min-w-[58px]">
+                  <span class="font-serif-title text-base sm:text-lg font-bold">--</span>
+                  <span class="text-[10px] italic th-muted">&nbsp;</span>
+                </div>
+              </div>
+
+              <!-- Acorde actual (centro destacado) -->
+              <div class="col-span-6 flex items-center justify-center gap-2.5 sm:gap-4 px-2 py-2 rounded-2xl border border-amber-500/40 bg-amber-500/10">
+                <div class="text-center min-w-0">
+                  <div id="atril-chord-big" class="font-serif-title text-3xl sm:text-5xl font-extrabold th-accent leading-none">--</div>
+                  <div id="atril-chord-latin" class="text-xs sm:text-sm italic th-muted leading-tight mt-1">&nbsp;</div>
+                </div>
+                <div id="atril-diagram-box" class="min-w-[64px] sm:min-w-[76px] shrink-0"></div>
+              </div>
+
+              <!-- Acordes posteriores (tenues a la derecha) -->
+              <div class="col-span-3 flex items-center justify-start gap-1.5 sm:gap-2 overflow-hidden">
+                <div id="atril-next1-box" class="flex flex-col items-center px-2.5 py-1.5 rounded-xl border border-stone-700/50 bg-black/20 opacity-55 scale-95 text-center min-w-[58px]">
+                  <span class="font-serif-title text-base sm:text-lg font-bold">--</span>
+                  <span class="text-[10px] italic th-muted">&nbsp;</span>
+                </div>
+                <div id="atril-next2-box" class="hidden sm:flex flex-col items-center px-2 py-1.5 rounded-xl border border-stone-700/40 bg-black/15 opacity-30 scale-90 text-center min-w-[52px]">
+                  <span class="font-serif-title text-sm font-bold">--</span>
+                  <span class="text-[9px] italic th-muted">&nbsp;</span>
+                </div>
+              </div>
             </div>
-            <div id="song-takes-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
           </div>
+
+          <div id="structure-list" class="space-y-3"></div>
         </div>
-      </section>
+      </details>
 
       <!-- 4. IDEAS E INSPIRACIÓN + 5. BANCO DE BLOQUES -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -694,7 +818,16 @@
               placeholder="Buscar canción..."
               class="th-input border rounded-xl px-3 py-2 text-xs sm:text-sm w-full sm:w-auto"
             />
-            <button type="button" onclick="syncProjectsFromCloud(true)" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">↻ Sincronizar Drive</button>
+            <form onsubmit="event.preventDefault(); createCustomFolder();" class="flex items-center gap-1.5 w-full sm:w-auto">
+              <input
+                id="new-folder-name-input"
+                type="text"
+                placeholder="Nueva carpeta..."
+                class="th-input border rounded-xl px-3 py-2 text-xs sm:text-sm flex-1 sm:w-40"
+              />
+              <button type="submit" class="th-input border hover:border-amber-500 th-accent font-bold px-3 py-2 rounded-xl text-xs sm:text-sm shrink-0">+ Carpeta</button>
+            </form>
+            <button type="button" id="btn-sync-drive-page" onclick="syncProjectsFromCloud(true, this)" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">↻ Sincronizar Drive</button>
             <button type="button" onclick="openJsonBackupsModal()" class="th-input border border-emerald-500/50 hover:border-emerald-500 text-emerald-400 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">🛡️ Copias .JSON (<span id="json-backups-count-lbl">0</span>)</button>
             <button type="button" onclick="exportProjectsJson(true)" class="th-input border hover:border-amber-500 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">⬇ Backup .JSON</button>
             <button type="button" onclick="openVersionImporterModal('search')" class="th-input border border-amber-500/50 hover:border-amber-500 th-accent font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">📥 Importar Versión</button>
@@ -1001,7 +1134,7 @@
             ⬆ .JSON
             <input type="file" accept=".json,application/json" onchange="importProjectsJson(event)" class="hidden" />
           </label>
-          <button type="button" onclick="syncProjectsFromCloud(true)" class="th-input border hover:border-amber-500 text-xs font-bold px-3 py-2 rounded-xl">↻ Sincronizar</button>
+          <button type="button" id="btn-sync-drive-modal" onclick="syncProjectsFromCloud(true, this)" class="th-input border hover:border-amber-500 text-xs font-bold px-3 py-2 rounded-xl">↻ Sincronizar</button>
           <button type="button" onclick="resetCleanCloudJson()" class="th-input border hover:border-rose-500 text-rose-400 text-xs font-bold px-3 py-2 rounded-xl">🧹 Limpiar .JSON</button>
           <button type="button" onclick="closeSongsModal()" class="th-input border px-3 py-2 rounded-xl text-xs font-bold">✕</button>
         </div>
@@ -1586,6 +1719,11 @@
       inspCurrentBatch: 0,
       playingInspIdx: -1,
       structMetronomeClick: false,
+      structShowDiagrams: true,
+      teleAutoScroll: false,
+      teleScrollSpeed: 2,
+      pendingDeleteSongId: null,
+      customFolders: [],
       projects: [],
       bank: [
         { id: 'b1', name: 'Vuelta Taberna D', chordsText: 'D5 - G - A - D5', style: 'folk', timeSig: '4/4', bpm: 118 },
@@ -1606,6 +1744,7 @@
           bpm: 112
         },
         structure: [],
+        notes: [],
         versions: [],
         takes: []
       },
@@ -1877,6 +2016,24 @@
       box._timer = setTimeout(() => box.classList.add('hidden'), 3200);
     }
 
+    function setButtonBusyState(btn, busy, labelText = '') {
+      if (!btn || !(btn instanceof HTMLElement)) return;
+      if (busy) {
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.classList.add('btn-busy-active');
+        const txt = labelText || btn.textContent.trim();
+        btn.innerHTML = `<span class="btn-busy-indicator"><span class="btn-busy-dot"></span><span>${txt}</span></span>`;
+      } else {
+        btn.disabled = false;
+        btn.classList.remove('btn-busy-active');
+        if (btn.dataset.origHtml) {
+          btn.innerHTML = btn.dataset.origHtml;
+          delete btn.dataset.origHtml;
+        }
+      }
+    }
+
     function markCultUnlocked() {
       window.__cultAuthed = true;
       try { sessionStorage.setItem(CULT_ACCESS_KEY, '1'); } catch (e) {}
@@ -1945,6 +2102,8 @@
         if (typeof parsed.transpose === 'number') state.transpose = parsed.transpose;
         if (typeof parsed.micGranted === 'boolean') state.micGranted = parsed.micGranted;
         if (typeof parsed.selectedAudioDeviceId === 'string') state.selectedAudioDeviceId = parsed.selectedAudioDeviceId;
+        if (typeof parsed.structShowDiagrams === 'boolean') state.structShowDiagrams = parsed.structShowDiagrams;
+        if (Array.isArray(parsed.customFolders)) state.customFolders = parsed.customFolders;
         if (Array.isArray(parsed.projects)) state.projects = parsed.projects;
         if (Array.isArray(parsed.bank) && parsed.bank.length) state.bank = parsed.bank;
         if (parsed.song) {
@@ -1958,6 +2117,7 @@
               durations: parsed.song.base?.durations || {}
             },
             structure: Array.isArray(parsed.song.structure) ? parsed.song.structure : [],
+            notes: Array.isArray(parsed.song.notes) ? parsed.song.notes : [],
             versions: Array.isArray(parsed.song.versions) ? parsed.song.versions : [],
             takes: Array.isArray(parsed.song.takes) ? parsed.song.takes : []
           };
@@ -1991,6 +2151,8 @@
           originalFileName: t.originalFileName || t.name,
           author: t.author,
           duration: t.duration,
+          detectedBpm: t.detectedBpm || null,
+          detectedAnalysis: t.detectedAnalysis || null,
           createdAt: t.createdAt,
           driveFileId: t.driveFileId || extractDriveFileId(t.driveUrl) || '',
           driveUrl: t.driveUrl || ''
@@ -2003,6 +2165,8 @@
           transpose: state.transpose,
           micGranted: state.micGranted,
           selectedAudioDeviceId: state.selectedAudioDeviceId,
+          structShowDiagrams: state.structShowDiagrams,
+          customFolders: state.customFolders,
           projects: state.projects,
           bank: state.bank,
           song: { ...state.song, takes: cleanTakes }
@@ -2014,11 +2178,13 @@
       const tc = document.getElementById('takes-count-lbl');
       const vc = document.getElementById('song-versions-count-lbl');
       const jc = document.getElementById('json-backups-count-lbl');
+      const nc = document.getElementById('song-notes-count-lbl');
       if (sc) sc.textContent = String(state.projects.length);
       if (bc) bc.textContent = String(state.bank.length);
       if (tc) tc.textContent = String((state.song.takes || []).length);
       if (vc) vc.textContent = String((state.song.versions || []).length);
       if (jc) jc.textContent = String((state.jsonBackups || []).length);
+      if (nc) nc.textContent = String((state.song.notes || []).length);
     }
 
     function formatBackupDate(ts) {
@@ -2276,6 +2442,72 @@
       if (r) r.disabled = state.historyIndex >= state.history.length - 1;
     }
 
+    function formatSecondsToMmSs(totalSec) {
+      const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function computeStructureDurationSeconds(songObj) {
+      const target = songObj || state.song;
+      const sections = Array.isArray(target?.structure) ? target.structure : [];
+      if (!sections.length) return 0;
+      let totalSec = 0;
+      sections.forEach(sec => {
+        const chords = sec.isBreak ? ['NC'] : splitChordsText(sec.chordsText);
+        if (!chords.length) return;
+        const reps = Math.max(1, Number(sec.repeats) || 1);
+        const bpm = Math.max(40, Math.min(260, Number(sec.bpm) || Number(target?.base?.bpm) || 112));
+        const ts = sec.timeSig || target?.base?.timeSig || '4/4';
+        const beats = ts === '3/4' ? 3 : (ts === '2/4' ? 2 : (ts === '6/8' ? 3 : 4));
+        const barSec = beats * (60 / bpm);
+        let sectionBars = 0;
+        chords.forEach((_, idx) => {
+          sectionBars += Number(sec.durations?.[idx]) || 1;
+        });
+        totalSec += sectionBars * barSec * reps;
+      });
+      return totalSec;
+    }
+
+    function detectBlobDurationLabel(blob) {
+      return new Promise((resolve) => {
+        if (!blob) return resolve('--:--');
+        const tempUrl = URL.createObjectURL(blob);
+        const a = new Audio();
+        a.preload = 'metadata';
+        a.onloadedmetadata = () => {
+          const dur = isFinite(a.duration) && a.duration > 0 ? formatSecondsToMmSs(a.duration) : '--:--';
+          URL.revokeObjectURL(tempUrl);
+          resolve(dur);
+        };
+        a.onerror = () => {
+          URL.revokeObjectURL(tempUrl);
+          resolve('--:--');
+        };
+        a.src = tempUrl;
+      });
+    }
+
+    function updateTakeDurationFromAudioEl(id, audioEl) {
+      if (!audioEl || !isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+      const formatted = formatSecondsToMmSs(audioEl.duration);
+      const take = (state.song.takes || []).find(t => t.id === id);
+      if (take && take.duration !== formatted) {
+        take.duration = formatted;
+        saveLocalState();
+        const proj = state.projects.find(p => p.id === state.song.id);
+        if (proj && Array.isArray(proj.takes)) {
+          const pt = proj.takes.find(x => x.id === id);
+          if (pt) pt.duration = formatted;
+          saveLocalState();
+        }
+        renderSongTakesList();
+        renderSongsFoldersPage();
+      }
+    }
+
     function undoSongChange() {
       if (state.historyIndex <= 0) return;
       state.historyIndex--;
@@ -2348,6 +2580,8 @@
       state.inst = member.inst;
       state.tuning = member.tuning;
       document.getElementById('active-user-lbl').textContent = member.name;
+      const notesAuthorLbl = document.getElementById('notes-active-author-lbl');
+      if (notesAuthorLbl) notesAuthorLbl.textContent = member.name;
       document.getElementById('inst-select').value = state.inst;
       populateTuningsSelect();
       refreshAllDiagrams();
@@ -2597,6 +2831,7 @@
     // =========================================================================
     let audioCtx = null;
     let rhythmBus = null;
+    let activeRhythmSources = [];
     function getAudioCtx() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -2640,16 +2875,32 @@
     }
 
     function clearRhythmAudioBuffer() {
+      const ctx = getAudioCtx();
+      const now = ctx ? ctx.currentTime : 0;
+      if (activeRhythmSources.length) {
+        const toStop = activeRhythmSources;
+        activeRhythmSources = [];
+        toStop.forEach(src => {
+          try {
+            src.stop(now + 0.005);
+          } catch (e) {}
+        });
+      }
       if (!rhythmBus) return;
-      try {
-        const ctx = getAudioCtx();
-        if (ctx) {
-          rhythmBus.gain.cancelScheduledValues(ctx.currentTime);
-          rhythmBus.gain.setValueAtTime(0, ctx.currentTime);
-        }
-        rhythmBus.disconnect();
-      } catch (e) {}
+      const oldBus = rhythmBus;
       rhythmBus = null;
+      try {
+        if (ctx) {
+          oldBus.gain.cancelScheduledValues(now);
+          oldBus.gain.setValueAtTime(oldBus.gain.value || 1, now);
+          oldBus.gain.linearRampToValueAtTime(0.0001, now + 0.006);
+          setTimeout(() => {
+            try { oldBus.disconnect(); } catch (e) {}
+          }, 12);
+          return;
+        }
+        oldBus.disconnect();
+      } catch (e) {}
     }
 
     function playPluckNote(midi, delaySec = 0, durationSec = 1.1, gainVal = 0.24, destNode = null) {
@@ -2675,8 +2926,11 @@
           : (inst === 'bass') ? 0.28
           : 0.45;
 
+        let prevNoise = 0;
         for (let i = 0; i < period; i++) {
-          data[i] = (Math.random() * 2 - 1);
+          const rawNoise = (Math.random() * 2 - 1);
+          data[i] = 0.55 * rawNoise + 0.45 * prevNoise;
+          prevNoise = rawNoise;
         }
         for (let i = period; i < totalSamples; i++) {
           const prev = data[i - period];
@@ -2711,6 +2965,13 @@
         src.connect(bodyFilter);
         bodyFilter.connect(gainNode);
         gainNode.connect(out);
+        if (destNode && destNode === rhythmBus) {
+          activeRhythmSources.push(src);
+          src.onended = () => {
+            const idx = activeRhythmSources.indexOf(src);
+            if (idx >= 0) activeRhythmSources.splice(idx, 1);
+          };
+        }
         src.start(now);
       };
 
@@ -2756,22 +3017,24 @@
         indices = indices.slice(-Math.min(3, indices.length));
       }
       const order = direction === 'up' ? [...indices].reverse() : indices;
-      const stepGap = direction === 'up' ? 0.013 : 0.019;
+      const stepGap = direction === 'up' ? 0.011 : 0.015;
+      const topStringIdx = indices.length ? indices[indices.length - 1] : -1;
       order.forEach((sIdx, step) => {
         const f = frets[sIdx];
         if (typeof f === 'number' && f >= 0) {
-          playPluckNote(openMidis[sIdx] + f, delaySec + step * stepGap, durationSec, gainVal, destNode);
+          const voiceBoost = (sIdx === topStringIdx) ? 1.35 : 0.92;
+          playPluckNote(openMidis[sIdx] + f, delaySec + step * stepGap, durationSec, gainVal * voiceBoost, destNode);
         }
       });
     }
 
-    function playBassRoot(parsedChord, delaySec = 0, useFifth = false, gainVal = 0.34, destNode = null) {
+    function playBassRoot(parsedChord, delaySec = 0, useFifth = false, gainVal = 0.34, destNode = null, skipOctave = false) {
       if (!parsedChord || parsedChord.isSilence) return;
       const oct = state.inst === 'bass' ? '2' : '3';
       const rootMidi = noteToMidi(parsedChord.root + oct);
       const targetMidi = useFifth ? rootMidi + 7 : rootMidi;
       playPluckNote(targetMidi, delaySec, 0.62, gainVal, destNode);
-      if (state.inst === 'banjolele' || state.inst === 'ukulele' || state.inst === 'mandolin') {
+      if (!skipOctave && (state.inst === 'banjolele' || state.inst === 'ukulele' || state.inst === 'mandolin')) {
         playPluckNote(targetMidi + 12, delaySec + 0.005, 0.45, gainVal * 0.45, destNode);
       }
     }
@@ -2863,16 +3126,28 @@
         const isEvenBeat = (b % 2 === 0);
         const useFifth = (b === 2) || (baseBeats === 3 && b === 2);
         const isLastBeat = (b === baseBeats - 1);
+        const isShortAttack = (fraction < 1 && i === 0);
 
         switch (style) {
           case 'folk':
-            if (isEvenBeat) playBassRoot(parsedChord, t, useFifth, 0.35, bus);
-            else playChordStrum(frets, t, 'down', beatSec * 0.72, 0.22, false, bus);
+            if (isShortAttack) {
+              playBassRoot(parsedChord, t, false, 0.24, bus, true);
+              playChordStrum(frets, t, 'down', beatSec * 0.85, 0.28, false, bus);
+            } else if (isEvenBeat) {
+              playBassRoot(parsedChord, t, useFifth, 0.35, bus);
+              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.20, false, bus);
+            } else {
+              playChordStrum(frets, t, 'down', beatSec * 0.72, 0.24, false, bus);
+            }
             break;
 
           case 'bumditty':
-            if (isEvenBeat) {
+            if (isShortAttack) {
+              playBassRoot(parsedChord, t, false, 0.23, bus, true);
+              playChordStrum(frets, t, 'down', beatSec * 0.85, 0.28, false, bus);
+            } else if (isEvenBeat) {
               playBassRoot(parsedChord, t, useFifth, 0.34, bus);
+              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.20, false, bus);
             } else {
               playChordStrum(frets, t, 'down', half * 0.95, 0.24, false, bus);
               const droneMidi = openMidis[0] + (frets[0] || 0);
@@ -2887,8 +3162,13 @@
             break;
 
           case 'country':
-            if (isEvenBeat) {
+            if (isShortAttack) {
+              playBassRoot(parsedChord, t, false, 0.24, bus, true);
+              playChordStrum(frets, t, 'down', half * 0.95, 0.27, false, bus);
+              playChordStrum(frets, t + half, 'up', half * 0.85, 0.18, true, bus);
+            } else if (isEvenBeat) {
               playBassRoot(parsedChord, t, useFifth, 0.35, bus);
+              if (i === 0) playChordStrum(frets, t + 0.005, 'down', half * 0.9, 0.19, false, bus);
               playChordStrum(frets, t + half, 'up', half * 0.85, 0.16, true, bus);
             } else {
               playPercussiveMute(t, 0.25, bus);
@@ -2897,8 +3177,12 @@
             break;
 
           case 'swing':
-            if (isEvenBeat) {
+            if (isShortAttack) {
+              playBassRoot(parsedChord, t, false, 0.24, bus, true);
+              playChordStrum(frets, t, 'down', beatSec * 0.82, 0.27, false, bus);
+            } else if (isEvenBeat) {
               playBassRoot(parsedChord, t, useFifth, 0.35, bus);
+              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.19, false, bus);
             } else {
               playChordStrum(frets, t, 'down', beatSec * 0.62, 0.22, false, bus);
               playChordStrum(frets, t + beatSec * 0.66, 'up', beatSec * 0.32, 0.17, true, bus);
@@ -3786,6 +4070,129 @@
       showToast(`✨ Acorde #${idx + 1} cambiado a ${vp ? vp.display : rawToken}`);
     }
 
+    function updateKeyHintFromBase(chords) {
+      const firstValid = chords.map(c => parseChordSymbol(c)).find(p => p && !p.isSilence);
+      const keyBadge = document.getElementById('key-badge');
+      const scalesHint = document.getElementById('scales-hint');
+      if (!firstValid || !keyBadge || !scalesHint) return;
+      const dom = transposeNoteName(firstValid.root, 7);
+      const isMinor = firstValid.suffix === 'm' || firstValid.suffix === 'm7';
+      keyBadge.textContent = `🎯 Tónica: ${firstValid.root} (${noteToLatin(firstValid.root)}) • Dominante: ${dom} (${noteToLatin(dom)})`;
+      scalesHint.innerHTML = isMinor
+        ? `Escalas sugeridas: <strong>${firstValid.root} Menor Natural / Dórico</strong>`
+        : `Escalas sugeridas: <strong>${firstValid.root} Mayor / Mixolidio</strong>`;
+    }
+
+    function renderBaseChords() {
+      const grid = document.getElementById('base-chords-grid');
+      if (!grid) return;
+      const chords = splitChordsText(state.song.base.chordsText);
+      updateKeyHintFromBase(chords);
+
+      if (!chords.length) {
+        grid.innerHTML = `<div class="col-span-full text-xs th-muted text-center py-4">Escribe o añade acordes arriba para ver sus diagramas.</div>`;
+        return;
+      }
+
+      grid.innerHTML = chords.map((tok, idx) => {
+        const parsed = parseChordSymbol(tok);
+        const dur = Number(state.song.base.durations?.[idx]) || 1;
+        const durSelector = `
+          <select onchange="event.stopPropagation(); setBaseChordDuration(${idx}, this.value)" onclick="event.stopPropagation()" title="Duración en compás" class="th-input border rounded-md px-1 py-0.5 text-[10px] font-mono-code font-bold th-accent">
+            <option value="1" ${dur === 1 ? 'selected' : ''}>1 comp.</option>
+            <option value="0.5" ${dur === 0.5 ? 'selected' : ''}>1/2</option>
+            <option value="0.25" ${dur === 0.25 ? 'selected' : ''}>1/4</option>
+            <option value="0.75" ${dur === 0.75 ? 'selected' : ''}>3/4</option>
+          </select>
+        `;
+
+        if (!parsed || parsed.isSilence) {
+          return `
+            <div id="base-card-${idx}" class="chord-pill-big flex flex-col justify-between gap-1 text-center">
+              <div class="flex items-center justify-between gap-1">
+                ${durSelector}
+                <button type="button" onclick="removeBaseChordAt(${idx})" class="text-[10px] text-rose-400 font-bold px-1">✕</button>
+              </div>
+              <div class="font-bold text-base th-muted py-4">🔇 NC</div>
+              <div class="text-[10px] italic th-muted">Silencio</div>
+            </div>
+          `;
+        }
+
+        const voicings = getChordVoicings(parsed, 16);
+        const vIdx = (state.song.base.voicings?.[idx] || 0) % voicings.length;
+        const frets = voicings[vIdx] || [];
+        return `
+          <div id="base-card-${idx}" onclick="playChordStrum([${frets.join(',')}], 0, 'down', 0.95, 0.22)" class="chord-pill-big cursor-pointer flex flex-col justify-between gap-1 text-center">
+            <div class="flex items-center justify-between gap-1">
+              ${durSelector}
+              <button type="button" onclick="event.stopPropagation(); removeBaseChordAt(${idx})" class="text-[10px] text-rose-400 hover:text-rose-300 font-bold px-1">✕</button>
+            </div>
+            <div>
+              <div class="font-serif-title text-lg font-extrabold th-accent leading-tight">${parsed.display}</div>
+              <div class="text-[11px] italic th-muted leading-tight">${chordToLatin(parsed)}</div>
+            </div>
+            ${renderChordSvg(frets, true)}
+            <div class="flex items-center gap-1 pt-0.5">
+              <button type="button" onclick="event.stopPropagation(); cycleBaseChordVoicing(${idx})" class="flex-1 th-input border hover:border-amber-500 rounded-lg py-1 px-1.5 text-[10px] font-bold">
+                Pos. ${vIdx + 1}/${voicings.length}
+              </button>
+              <button type="button" onclick="event.stopPropagation(); openChordVariationsModal(${idx})" title="Variaciones armónicas" class="th-input border hover:border-amber-500 rounded-lg py-1 px-1.5 text-[10px] font-bold th-accent">
+                ✨
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addBaseToStructure() {
+      const chordsText = (state.song.base.chordsText || '').trim();
+      if (!chordsText) return;
+      const role = document.getElementById('base-role-select').value;
+      const sameRoleCount = state.song.structure.filter(s => s.role === role).length + 1;
+      state.song.structure.push({
+        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        role,
+        name: `${role} ${sameRoleCount}`,
+        chordsText,
+        voicings: JSON.parse(JSON.stringify(state.song.base.voicings || {})),
+        durations: JSON.parse(JSON.stringify(state.song.base.durations || {})),
+        style: state.song.base.style,
+        timeSig: state.song.base.timeSig,
+        bpm: state.song.base.bpm,
+        repeats: 1,
+        lyrics: '',
+        isBreak: false
+      });
+      renderStructureList();
+      renderRecStructureGuide();
+      recordSongHistory();
+      saveLocalState();
+      showToast(`➕ ${role} ${sameRoleCount} añadida a Estructura`);
+    }
+
+    function addBreakSectionToStructure() {
+      state.song.structure.push({
+        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        role: 'Corte',
+        name: 'Corte / Silencio',
+        chordsText: 'NC',
+        voicings: {},
+        durations: {},
+        style: 'quarterMute',
+        timeSig: state.song.base.timeSig,
+        bpm: state.song.base.bpm,
+        repeats: 1,
+        lyrics: '',
+        isBreak: true
+      });
+      renderStructureList();
+      renderRecStructureGuide();
+      recordSongHistory();
+      saveLocalState();
+    }
+
     function onBaseInputChange() {
       const prevChords = splitChordsText(state.song.base.chordsText);
       const nextVal = document.getElementById('base-chords-input').value;
@@ -3872,120 +4279,22 @@
       }
     }
 
-    function renderBaseChords() {
-      const grid = document.getElementById('base-chords-grid');
-      if (!grid) return;
-      const chords = splitChordsText(state.song.base.chordsText);
-      const voicingsMap = state.song.base.voicings || {};
-      const durationsMap = state.song.base.durations || {};
-
-      if (chords.length) {
-        const first = parseChordSymbol(chords[0]);
-        if (first && !first.isSilence) {
-          const dom = transposeNoteName(first.root, 7);
-          document.getElementById('key-badge').textContent = `🎯 Tónica: ${first.root} (${noteToLatin(first.root)}) • Dominante: ${dom} (${noteToLatin(dom)})`;
-          document.getElementById('scales-hint').innerHTML = `Escalas sugeridas: <strong>${first.root} (${noteToLatin(first.root)}) Mayor / Mixolidio / Pentatónica</strong>`;
-        }
+    function toggleStructureDiagrams() {
+      state.structShowDiagrams = !state.structShowDiagrams;
+      const btn = document.getElementById('btn-struct-diagrams');
+      if (btn) {
+        btn.innerHTML = `<span>🎸 Esquemas: ${state.structShowDiagrams ? 'Visibles' : 'Compacto'}</span>`;
       }
-
-      grid.innerHTML = chords.map((tok, idx) => {
-        const parsed = parseChordSymbol(tok);
-        const dur = Number(durationsMap[idx]) || 1;
-        if (!parsed || parsed.isSilence) {
-          return `
-            <div id="base-card-${idx}" class="chord-pill-big flex flex-col justify-between gap-2">
-              <div class="flex items-center justify-between text-[11px] font-mono-code th-muted">
-                <span>#${idx + 1}</span>
-                <button type="button" onclick="removeBaseChordAt(${idx})" class="hover:text-rose-400 font-bold">✕</button>
-              </div>
-              <div class="text-center py-4">
-                <div class="font-serif-title text-xl font-extrabold th-muted">🔇 NC</div>
-                <div class="text-[11px] th-muted">Silencio / Corte</div>
-              </div>
-              <select onchange="setBaseChordDuration(${idx}, this.value)" class="w-full th-input border rounded-lg px-2 py-1 text-[11px] font-bold text-center">
-                <option value="1" ${dur === 1 ? 'selected' : ''}>⏱ 1 compás</option>
-                <option value="0.75" ${dur === 0.75 ? 'selected' : ''}>⏱ 0,75</option>
-                <option value="0.5" ${dur === 0.5 ? 'selected' : ''}>⏱ 0,50</option>
-                <option value="0.25" ${dur === 0.25 ? 'selected' : ''}>⏱ 0,25</option>
-              </select>
-            </div>
-          `;
-        }
-
-        const voicings = getChordVoicings(parsed, 16);
-        const vIdx = (voicingsMap[idx] || 0) % voicings.length;
-        const frets = voicings[vIdx] || [];
-        return `
-          <div id="base-card-${idx}" class="chord-pill-big flex flex-col justify-between gap-1.5">
-            <div class="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-mono-code min-w-0">
-              <span class="th-muted shrink-0">#${idx + 1}</span>
-              <span class="px-1 py-0.5 rounded bg-black/30 th-muted truncate">${frets.join('-')}</span>
-              <button type="button" onclick="removeBaseChordAt(${idx})" class="th-muted hover:text-rose-400 font-bold shrink-0">✕</button>
-            </div>
-            <div class="text-center">
-              <div class="font-serif-title text-base sm:text-lg font-extrabold th-accent leading-tight truncate">${parsed.display}</div>
-              <div class="text-[11px] italic th-muted leading-tight truncate">${chordToLatin(parsed)}</div>
-              ${dur < 1 ? `<span class="inline-block text-[10px] font-mono-code font-bold px-1.5 rounded bg-amber-500/20 th-accent">${String(dur).replace('.', ',')} compás</span>` : ''}
-            </div>
-            <div class="py-0.5">${renderChordSvg(frets, true)}</div>
-            <div class="grid grid-cols-2 gap-1">
-              <button type="button" onclick="playChordStrum([${frets.join(',')}], 0, 'down', 0.95, 0.22)" class="th-input border hover:border-amber-500 rounded-lg py-1.5 px-1 text-[10px] sm:text-[11px] font-bold truncate">🔊 Oír</button>
-              <button type="button" onclick="cycleBaseChordVoicing(${idx})" class="th-input border hover:border-amber-500 rounded-lg py-1.5 px-1 text-[10px] sm:text-[11px] font-bold th-accent truncate">Pos.${vIdx + 1}/${voicings.length}</button>
-            </div>
-            <button type="button" onclick="openChordVariationsModal(${idx})" class="w-full th-input border hover:border-amber-500 rounded-lg py-1 px-1.5 text-[10px] sm:text-[11px] font-bold th-accent truncate">✨ Variaciones</button>
-            <select onchange="setBaseChordDuration(${idx}, this.value)" title="Duración del acorde" class="w-full th-input border rounded-lg px-1.5 sm:px-2 py-1 text-[10px] sm:text-[11px] font-bold text-center">
-              <option value="1" ${dur === 1 ? 'selected' : ''}>⏱ 1 compás</option>
-              <option value="0.75" ${dur === 0.75 ? 'selected' : ''}>⏱ 0,75</option>
-              <option value="0.5" ${dur === 0.5 ? 'selected' : ''}>⏱ 0,50</option>
-              <option value="0.25" ${dur === 0.25 ? 'selected' : ''}>⏱ 0,25</option>
-            </select>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function addBaseToStructure() {
-      const role = document.getElementById('base-role-select').value || 'Estrofa';
-      const count = state.song.structure.filter(s => s.role === role).length + 1;
-      state.song.structure.push({
-        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        role,
-        name: `${role} ${count}`,
-        chordsText: state.song.base.chordsText,
-        voicings: { ...(state.song.base.voicings || {}) },
-        durations: { ...(state.song.base.durations || {}) },
-        style: state.song.base.style,
-        timeSig: state.song.base.timeSig,
-        bpm: state.song.base.bpm,
-        repeats: 2,
-        lyrics: '',
-        isBreak: false
-      });
       renderStructureList();
-      renderRecStructureGuide();
-      recordSongHistory();
       saveLocalState();
-      showToast(`✅ ${role} añadido a la estructura`);
     }
 
-    function addBreakSectionToStructure() {
-      state.song.structure.push({
-        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        role: 'Corte',
-        name: 'Corte / Silencio',
-        chordsText: 'NC',
-        voicings: {},
-        durations: { 0: 1 },
-        style: 'quarterMute',
-        timeSig: state.song.base.timeSig,
-        bpm: state.song.base.bpm,
-        repeats: 1,
-        lyrics: 'Parón seco de banda',
-        isBreak: true
-      });
+    function toggleSectionDiagrams(secId) {
+      const sec = state.song.structure.find(s => s.id === secId);
+      if (!sec) return;
+      const current = typeof sec.showDiagrams === 'boolean' ? sec.showDiagrams : state.structShowDiagrams;
+      sec.showDiagrams = !current;
       renderStructureList();
-      renderRecStructureGuide();
-      recordSongHistory();
       saveLocalState();
     }
 
@@ -4053,13 +4362,18 @@
     function renderStructureList() {
       const wrap = document.getElementById('structure-list');
       if (!wrap) return;
+      const globalDiagBtn = document.getElementById('btn-struct-diagrams');
+      if (globalDiagBtn) {
+        globalDiagBtn.innerHTML = `<span>🎸 Esquemas: ${state.structShowDiagrams ? 'Visibles' : 'Compacto'}</span>`;
+      }
       if (!state.song.structure.length) {
-        wrap.innerHTML = `<div class="th-subcard border border-dashed rounded-2xl p-6 text-center text-xs th-muted">Aún no hay bloques en el mapa de la canción. Pulsa <strong>+ Añadir a Estructura ↓</strong> arriba.</div>`;
+        wrap.innerHTML = `<div class="th-subcard border border-dashed rounded-2xl p-6 text-center text-xs th-muted">Aún no hay bloques en la estructura de la canción. Pulsa <strong>+ Añadir a Estructura ↓</strong> arriba.</div>`;
         return;
       }
 
       const colorMap = new Map();
       wrap.innerHTML = state.song.structure.map((sec, sIdx) => {
+        const showDiag = typeof sec.showDiagrams === 'boolean' ? sec.showDiagrams : state.structShowDiagrams;
         const chords = sec.isBreak ? ['NC'] : splitChordsText(sec.chordsText);
         const cards = chords.map((tok, cIdx) => {
           const parsed = parseChordSymbol(tok);
@@ -4072,6 +4386,14 @@
           const voicings = getChordVoicings(parsed, 16);
           const vIdx = (sec.voicings?.[cIdx] || 0) % voicings.length;
           const frets = voicings[vIdx] || [];
+          if (!showDiag) {
+            return `
+              <div id="struct-chord-${sIdx}-${cIdx}" class="struct-chord-card th-card border rounded-xl px-2.5 py-1.5 text-center min-w-[68px] flex items-center justify-center gap-1.5">
+                <div class="font-serif-title text-sm font-extrabold th-accent leading-tight">${parsed.display}${dur < 1 ? ` <span class="text-[10px]">(${dur})</span>` : ''}</div>
+                <div class="text-[10px] italic th-muted leading-tight">${chordToLatin(parsed)}</div>
+              </div>
+            `;
+          }
           return `
             <div id="struct-chord-${sIdx}-${cIdx}" class="struct-chord-card th-card border rounded-xl p-2 text-center min-w-[82px] space-y-1">
               <div class="font-serif-title text-sm font-extrabold th-accent leading-tight">${parsed.display} ${dur < 1 ? `<span class="text-[10px]">(${dur})</span>` : ''}</div>
@@ -4098,6 +4420,7 @@
                   <span class="px-1.5 font-mono-code th-accent">x${sec.repeats || 1}</span>
                   <button type="button" onclick="changeSectionRepeats('${sec.id}', 1)" class="px-1.5 py-0.5 rounded hover:bg-amber-500/15">+</button>
                 </div>
+                <button type="button" onclick="toggleSectionDiagrams('${sec.id}')" title="Plegar o desplegar esquemas de acordes de esta parte" class="th-input border hover:border-amber-500 text-xs font-bold px-2 py-1 rounded-lg">${showDiag ? '▾ Esquemas' : '▸ Esquemas'}</button>
                 <button type="button" onclick="togglePlayAllStructure(${sIdx})" title="Reproducir desde aquí" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-lg">▶</button>
                 <button type="button" onclick="loadSectionToBase('${sec.id}')" title="Pasar esta sección a la Rueda Base" class="th-input border hover:border-amber-500 th-accent text-xs font-bold px-2 py-1 rounded-lg">↑ Rueda</button>
                 <button type="button" onclick="duplicateStructureSection(${sIdx})" title="Duplicar manteniendo nombre y color" class="th-input border hover:border-amber-500 text-xs font-bold px-2 py-1 rounded-lg">⧉</button>
@@ -4187,18 +4510,15 @@
       renderRecStructureGuide();
       recordSongHistory();
       saveLocalState();
-      if (applySameRole) {
-        showToast(`🎸 Rasgueo aplicado a todas las partes de tipo "${sec.role}"`);
-      }
     }
 
-    // Reproducción de Rueda Base, Estructura Karaoke e Inspiraciones
-    let playbackHandle = null;
     let playbackMode = null;
+    let playbackHandle = null;
 
     function stopAllPlayback() {
       if (playbackHandle) {
         clearTimeout(playbackHandle);
+        clearInterval(playbackHandle);
         playbackHandle = null;
       }
       clearRhythmAudioBuffer();
@@ -4210,7 +4530,32 @@
       const b2 = document.getElementById('btn-play-all');
       if (b1) b1.textContent = '▶ Escuchar Rueda';
       if (b2) b2.textContent = '▶ Tocar Todo (Karaoke)';
+      updateAtrilCarousel([], -1);
       renderInspirationList();
+    }
+
+    function updateAtrilCarousel(timeline, cursor) {
+      const renderSlot = (boxId, item, isFar) => {
+        const box = document.getElementById(boxId);
+        if (!box) return;
+        if (!item) {
+          box.innerHTML = `<span class="font-serif-title ${isFar ? 'text-sm' : 'text-base sm:text-lg'} font-bold th-muted">--</span><span class="text-[9px] italic th-muted">&nbsp;</span>`;
+          return;
+        }
+        const liveChords = item.sec.isBreak ? ['NC'] : splitChordsText(item.sec.chordsText);
+        const tok = liveChords[item.cIdx] || 'NC';
+        const parsed = parseChordSymbol(tok);
+        const disp = parsed ? parsed.display : tok;
+        const lat = parsed ? chordToLatin(parsed) : '';
+        box.innerHTML = `
+          <span class="font-serif-title ${isFar ? 'text-sm' : 'text-base sm:text-lg'} font-extrabold truncate max-w-full">${disp}</span>
+          <span class="text-[9px] italic th-muted truncate max-w-full">${lat || '&nbsp;'}</span>
+        `;
+      };
+      renderSlot('atril-prev2-box', cursor >= 2 ? timeline[cursor - 2] : null, true);
+      renderSlot('atril-prev1-box', cursor >= 1 ? timeline[cursor - 1] : null, false);
+      renderSlot('atril-next1-box', cursor >= 0 && cursor + 1 < timeline.length ? timeline[cursor + 1] : null, false);
+      renderSlot('atril-next2-box', cursor >= 0 && cursor + 2 < timeline.length ? timeline[cursor + 2] : null, true);
     }
 
     function panicStopAllAudio() {
@@ -4278,6 +4623,7 @@
         const beatOffset = Math.round(barProgress * beats) % beats;
         const stepMs = beats * (60000 / bpm) * frac;
 
+        clearRhythmAudioBuffer();
         playBarRhythm(parsed, vIdx, state.song.base.style, ts, bpm, frac, beatOffset);
 
         barProgress = Math.round((barProgress + frac) * 100) / 100;
@@ -4379,6 +4725,7 @@
         document.getElementById('atril-next-lbl').innerHTML = nextParsed
           ? `${nextParsed.display} <em class="font-normal th-muted">(${chordToLatin(nextParsed)})</em>`
           : 'FIN';
+        updateAtrilCarousel(timeline, cursor);
         const diagBox = document.getElementById('atril-diagram-box');
         if (diagBox) {
           if (parsed && !parsed.isSilence) {
@@ -4388,6 +4735,7 @@
             diagBox.innerHTML = '';
           }
         }
+        clearRhythmAudioBuffer();
         playBarRhythm(parsed, vIdx, item.sec.style, ts, bpm, frac, beatOffset);
         barProgress = Math.round((barProgress + frac) * 100) / 100;
         if (barProgress >= 0.99) barProgress = 0;
@@ -4413,12 +4761,108 @@
     let recStartTime = 0;
     let recOscRaf = null;
     let recAnalyser = null;
+    let teleScrollRaf = null;
+    let teleLastTs = 0;
+
+    function toggleTeleprompterAutoScroll() {
+      state.teleAutoScroll = !state.teleAutoScroll;
+      const btn = document.getElementById('btn-tele-autoscroll');
+      if (btn) {
+        btn.textContent = `📜 Auto-Scroll: ${state.teleAutoScroll ? 'ON' : 'OFF'}`;
+        btn.className = state.teleAutoScroll
+          ? 'bg-emerald-600 text-white border border-emerald-500 px-2.5 py-1 rounded-lg text-[11px] font-bold'
+          : 'th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg text-[11px] font-bold';
+      }
+      if (state.teleAutoScroll) {
+        teleLastTs = performance.now();
+        const step = (now) => {
+          if (!state.teleAutoScroll) return;
+          const el = document.getElementById('rec-structure-guide');
+          if (el) {
+            const dt = (now - teleLastTs) / 1000;
+            const pxPerSec = state.teleScrollSpeed === 1 ? 14 : (state.teleScrollSpeed === 3 ? 42 : 26);
+            el.scrollTop += pxPerSec * dt;
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) {
+              state.teleAutoScroll = false;
+              const b = document.getElementById('btn-tele-autoscroll');
+              if (b) {
+                b.textContent = '📜 Auto-Scroll: OFF';
+                b.className = 'th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg text-[11px] font-bold';
+              }
+              return;
+            }
+          }
+          teleLastTs = now;
+          teleScrollRaf = requestAnimationFrame(step);
+        };
+        teleScrollRaf = requestAnimationFrame(step);
+      } else if (teleScrollRaf) {
+        cancelAnimationFrame(teleScrollRaf);
+        teleScrollRaf = null;
+      }
+    }
+
+    function onTeleprompterSpeedChange() {
+      const sel = document.getElementById('tele-scroll-speed');
+      state.teleScrollSpeed = parseInt(sel?.value || '2', 10) || 2;
+    }
+
+    function addSongNote() {
+      const inp = document.getElementById('song-note-input');
+      const text = (inp?.value || '').trim();
+      if (!text) return;
+      if (!Array.isArray(state.song.notes)) state.song.notes = [];
+      state.song.notes.unshift({
+        id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        author: state.currentUser?.name || 'Culto',
+        text,
+        createdAt: Date.now()
+      });
+      if (inp) inp.value = '';
+      renderSongNotesList();
+      saveLocalState();
+      showToast('📝 Nota añadida');
+    }
+
+    function deleteSongNote(noteId) {
+      state.song.notes = (state.song.notes || []).filter(n => n.id !== noteId);
+      renderSongNotesList();
+      saveLocalState();
+    }
+
+    function renderSongNotesList() {
+      const box = document.getElementById('song-notes-list');
+      const countLbl = document.getElementById('song-notes-count-lbl');
+      const authorLbl = document.getElementById('notes-active-author-lbl');
+      if (!Array.isArray(state.song.notes)) state.song.notes = [];
+      const notes = state.song.notes;
+      if (countLbl) countLbl.textContent = String(notes.length);
+      if (authorLbl) authorLbl.textContent = state.currentUser?.name || 'Culto';
+      if (!box) return;
+      if (!notes.length) {
+        box.innerHTML = `<div class="text-xs th-muted text-center py-2">Sin notas en "${String(state.song.title || 'esta canción').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}". Deja apuntes exclusivos para este tema.</div>`;
+        return;
+      }
+      const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      box.innerHTML = notes.map(n => `
+        <div class="th-card border rounded-xl px-3 py-2 flex items-start justify-between gap-2 text-xs">
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold th-accent">👤 ${esc(n.author || 'Culto')}</span>
+              <span class="text-[10px] font-mono-code th-muted">${formatBackupDate(n.createdAt)}</span>
+            </div>
+            <div class="break-words leading-snug">${esc(n.text)}</div>
+          </div>
+          <button type="button" onclick="deleteSongNote('${n.id}')" title="Borrar nota" class="th-input border hover:border-rose-500 text-rose-400 px-2 py-0.5 rounded-lg font-bold shrink-0">✕</button>
+        </div>
+      `).join('');
+    }
 
     function renderRecStructureGuide() {
       const box = document.getElementById('rec-structure-guide');
       if (!box) return;
       if (!state.song.structure.length) {
-        box.innerHTML = `<div class="text-xs th-muted">Añade secciones en el Paso 2 para ver la guía mientras grabas.</div>`;
+        box.innerHTML = `<div class="text-xs th-muted">Añade secciones en Estructura para ver la guía mientras grabas.</div>`;
         return;
       }
       box.innerHTML = state.song.structure.map((s, idx) => `
@@ -4568,12 +5012,13 @@
       for (const f of files) {
         const id = 'take_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
         await saveTakeBlobIdb(id, f);
+        const durLabel = await detectBlobDurationLabel(f);
         state.song.takes.unshift({
           id,
           name: f.name,
           originalFileName: f.name,
           author: state.currentUser?.name || 'Culto',
-          duration: '--:--',
+          duration: durLabel,
           url: URL.createObjectURL(f),
           createdAt: Date.now(),
           driveUrl: ''
@@ -4584,7 +5029,91 @@
       ev.target.value = '';
     }
 
-    async function uploadTakeToDrive(id) {
+    function toggleAttachFromDrivePanel(forceState = null) {
+      const panel = document.getElementById('attach-from-drive-panel');
+      if (!panel) return;
+      const shouldShow = forceState !== null ? forceState : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !shouldShow);
+      if (shouldShow) {
+        renderDriveLibraryPicker();
+      }
+    }
+
+    function renderDriveLibraryPicker() {
+      const wrap = document.getElementById('drive-library-picker-wrap');
+      if (!wrap) return;
+      const pool = [];
+      const seen = new Set();
+      (state.projects || []).forEach(p => {
+        (p.takes || []).forEach(t => {
+          const fid = extractDriveFileId(t.driveUrl) || t.driveFileId || '';
+          if (fid && !seen.has(fid)) {
+            seen.add(fid);
+            pool.push({
+              fileId: fid,
+              name: t.name || 'Audio Drive',
+              songTitle: p.title || 'Canción',
+              duration: t.duration || '--:--',
+              detectedBpm: t.detectedBpm || null
+            });
+          }
+        });
+      });
+      if (!pool.length) {
+        wrap.innerHTML = `<div class="text-[11px] th-muted">Pega abajo el enlace compartido de cualquier archivo de audio de tu Google Drive:</div>`;
+        return;
+      }
+      const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      wrap.innerHTML = `
+        <div class="text-[11px] th-muted">Audios disponibles en Drive del repertorio (clic para vincular a este tema):</div>
+        <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+          ${pool.map(item => `
+            <button type="button" onclick="attachExistingDriveTake('${item.fileId}', '${esc(item.name)}', '${esc(item.duration)}', ${item.detectedBpm || 'null'})" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5">
+              <span>☁️ ${esc(item.name)}</span>
+              <span class="th-muted font-normal">(${esc(item.songTitle)})</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function attachExistingDriveTake(fileId, name, duration = '--:--', detectedBpm = null) {
+      if (!fileId) return;
+      const id = 'take_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+      state.song.takes.unshift({
+        id,
+        name: name || 'Audio de Drive',
+        originalFileName: name || 'Audio de Drive',
+        author: state.currentUser?.name || 'Culto',
+        duration: duration || '--:--',
+        detectedBpm: detectedBpm || null,
+        url: '',
+        createdAt: Date.now(),
+        driveFileId: fileId,
+        driveUrl: `https://drive.google.com/file/d/${fileId}/view`
+      });
+      toggleAttachFromDrivePanel(false);
+      renderSongTakesList();
+      saveLocalState();
+      loadAndPlayDriveTake(id, false);
+      showToast(`☁️ "${name}" vinculado desde Drive`);
+    }
+
+    function attachTakeFromDriveInput() {
+      const urlInp = document.getElementById('attach-drive-url-inp');
+      const nameInp = document.getElementById('attach-drive-name-inp');
+      const rawUrl = (urlInp?.value || '').trim();
+      const extracted = extractDriveFileId(rawUrl) || (/^[a-zA-Z0-9_-]{15,}$/.test(rawUrl) ? rawUrl : '');
+      if (!extracted) {
+        showToast('⚠️ Pega un enlace válido de Google Drive');
+        return;
+      }
+      const customName = (nameInp?.value || '').trim() || `Audio Drive (${extracted.slice(0, 6)})`;
+      if (urlInp) urlInp.value = '';
+      if (nameInp) nameInp.value = '';
+      attachExistingDriveTake(extracted, customName, '--:--', null);
+    }
+    async function uploadTakeToDrive(id, btnEl = null) {
       const take = (state.song.takes || []).find(t => t.id === id);
       if (!take) return;
       const blob = await getTakeBlobIdb(id);
@@ -4592,6 +5121,7 @@
         showToast('⚠️ Audio local no disponible para subir');
         return;
       }
+      setButtonBusyState(btnEl, true, 'Subiendo...');
       showGlobalProgress(35, 'Subiendo toma a Drive...');
       try {
         const base64 = await new Promise((resolve, reject) => {
@@ -4651,6 +5181,7 @@
       } catch (e) {
         showToast(`⚠️ Error al subir a Drive: ${e.message || 'revisa el script'}`);
       } finally {
+        setButtonBusyState(btnEl, false);
         hideGlobalProgress();
       }
     }
@@ -4661,6 +5192,167 @@
       renderSongTakesList();
       saveLocalState();
       showToast('🗑 Toma eliminada');
+    }
+
+    function estimateBpmFromAudioBuffer(audioBuffer) {
+      const sr = audioBuffer.sampleRate;
+      const ch0 = audioBuffer.getChannelData(0);
+      const maxSamples = Math.min(ch0.length, sr * 45);
+      const winSize = Math.max(1, Math.floor(sr * 0.01));
+      const numFrames = Math.floor(maxSamples / winSize);
+      if (numFrames < 40) return null;
+
+      const env = new Float32Array(numFrames);
+      for (let f = 0; f < numFrames; f++) {
+        let sum = 0;
+        const start = f * winSize;
+        for (let i = 0; i < winSize; i++) {
+          const v = ch0[start + i];
+          sum += v * v;
+        }
+        env[f] = Math.sqrt(sum / winSize);
+      }
+
+      const onset = new Float32Array(numFrames);
+      for (let f = 1; f < numFrames; f++) {
+        const diff = env[f] - env[f - 1];
+        onset[f] = diff > 0 ? diff : 0;
+      }
+
+      const fps = sr / winSize;
+      const minLag = Math.max(1, Math.floor((60 / 195) * fps));
+      const maxLag = Math.min(numFrames - 1, Math.ceil((60 / 65) * fps));
+      let bestLag = -1;
+      let bestScore = -1;
+
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let corr = 0;
+        const limit = numFrames - lag;
+        for (let i = 0; i < limit; i++) {
+          corr += onset[i] * onset[i + lag];
+        }
+        corr /= limit;
+        if (corr > bestScore) {
+          bestScore = corr;
+          bestLag = lag;
+        }
+      }
+
+      if (bestLag <= 0) return null;
+      let bpm = Math.round((60 * fps) / bestLag);
+      while (bpm < 68) bpm *= 2;
+      while (bpm > 192) bpm = Math.round(bpm / 2);
+      return bpm;
+    }
+
+    function detectTimeSignatureFromAudioBuffer(audioBuffer, bpm) {
+      const sr = audioBuffer.sampleRate;
+      const ch0 = audioBuffer.getChannelData(0);
+      const maxSamples = Math.min(ch0.length, sr * 45);
+      const winSize = Math.max(1, Math.floor(sr * 0.01));
+      const numFrames = Math.floor(maxSamples / winSize);
+      if (numFrames < 80) return '4/4';
+
+      const env = new Float32Array(numFrames);
+      for (let f = 0; f < numFrames; f++) {
+        let sum = 0;
+        const start = f * winSize;
+        for (let i = 0; i < winSize; i++) {
+          const v = ch0[start + i];
+          sum += v * v;
+        }
+        env[f] = Math.sqrt(sum / winSize);
+      }
+
+      const onset = new Float32Array(numFrames);
+      for (let f = 1; f < numFrames; f++) {
+        const diff = env[f] - env[f - 1];
+        onset[f] = diff > 0 ? diff : 0;
+      }
+
+      const fps = sr / winSize;
+      const beatLag = (60 / Math.max(40, bpm)) * fps;
+
+      const scoreMultiple = (mult) => {
+        const centerLag = Math.round(beatLag * mult);
+        let best = 0;
+        for (let delta = -2; delta <= 2; delta++) {
+          const lag = centerLag + delta;
+          if (lag <= 1 || lag >= numFrames - 1) continue;
+          let corr = 0;
+          const limit = numFrames - lag;
+          for (let i = 0; i < limit; i++) corr += onset[i] * onset[i + lag];
+          corr /= limit;
+          if (corr > best) best = corr;
+        }
+        return best;
+      };
+
+      const s1 = scoreMultiple(1);
+      const s2 = scoreMultiple(2);
+      const s3 = scoreMultiple(3);
+      const s4 = scoreMultiple(4);
+
+      if (s3 > s2 * 1.12 && s3 > s4 * 1.12) return '3/4';
+      // En 2/4 (polka / punk-folk / boom-chick rápido), la acentuación cada 2 pulsos es igual o superior a la de 4 pulsos
+      if (s2 >= s4 * 0.96 || (bpm >= 128 && s2 >= s1 * 0.88 && s2 >= s4 * 0.85)) return '2/4';
+      return '4/4';
+    }
+
+    async function extractTakeBpm(id) {
+      const take = (state.song.takes || []).find(t => t.id === id);
+      if (!take) return;
+      take._extractingBpm = true;
+      renderSongTakesList();
+
+      try {
+        let blob = await getTakeBlobIdb(id);
+        if (!blob && take.url && take.url.startsWith('blob:')) {
+          const r = await fetch(take.url);
+          blob = await r.blob();
+        }
+        if (!blob && (extractDriveFileId(take.driveUrl) || take.driveFileId)) {
+          await loadAndPlayDriveTake(id, false);
+          blob = await getTakeBlobIdb(id);
+        }
+        if (!blob) {
+          throw new Error('Carga o reproduce primero el audio en este dispositivo');
+        }
+        const arrayBuf = await blob.arrayBuffer();
+        const ctx = getAudioCtx();
+        const audioBuffer = await ctx.decodeAudioData(arrayBuf.slice(0));
+        if (!take.duration || take.duration === '--:--') {
+          take.duration = formatSecondsToMmSs(audioBuffer.duration);
+        }
+        const bpm = estimateBpmFromAudioBuffer(audioBuffer);
+        if (!bpm) {
+          throw new Error('No se detectó un pulso estable en este audio');
+        }
+        take.detectedBpm = bpm;
+        delete take._extractingBpm;
+        saveLocalState();
+        const proj = state.projects.find(p => p.id === state.song.id);
+        if (proj && Array.isArray(proj.takes)) {
+          const pt = proj.takes.find(x => x.id === id);
+          if (pt) {
+            pt.detectedBpm = bpm;
+            pt.duration = take.duration;
+          }
+          saveLocalState();
+        }
+        renderSongTakesList();
+        showToast(`⏱️ BPM aproximado detectado: ~${bpm} BPM`);
+      } catch (e) {
+        delete take._extractingBpm;
+        renderSongTakesList();
+        showToast(`⚠️ ${e.message || 'No se pudo calcular el BPM'}`);
+      }
+    }
+
+    function applyDetectedTakeBpm(bpm) {
+      const val = Math.max(40, Math.min(260, parseInt(bpm, 10) || 112));
+      setAllSectionsTempo(val);
+      showToast(`⏱️ Tempo de la canción ajustado a ${val} BPM`);
     }
 
     function renderSongTakesList() {
@@ -4687,7 +5379,10 @@
           ` : `
             <div class="flex items-center justify-between gap-2">
               <strong class="truncate">${esc(t.name)}</strong>
-              <span class="font-mono-code text-[11px] th-muted shrink-0">${esc(t.duration || '')}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${t.detectedBpm ? `<span class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 th-accent">~${t.detectedBpm} BPM</span>` : ''}
+                <span class="font-mono-code text-[11px] th-muted">${esc(t.duration || '')}</span>
+              </div>
             </div>
           `}
           ${t._linkingDrive ? `
@@ -4697,12 +5392,12 @@
               <button type="button" onclick="cancelLinkDriveTake('${t.id}')" class="th-input border px-2 py-1 rounded-lg font-bold">✕</button>
             </form>
           ` : ''}
-          ${t.url
-            ? `<audio id="take-audio-${t.id}" controls preload="auto" onerror="handleTakeAudioError('${t.id}')" src="${esc(t.url)}" class="w-full h-8"></audio>`
+            ${t.url
+            ? `<audio id="take-audio-${t.id}" controls preload="metadata" onloadedmetadata="updateTakeDurationFromAudioEl('${t.id}', this)" onerror="handleTakeAudioError('${t.id}')" src="${esc(t.url)}" class="w-full h-8"></audio>`
             : (t.driveUrl
               ? `<div class="space-y-1.5">
-                  <button type="button" onclick="loadAndPlayDriveTake('${t.id}', true)" ${t._loadingDrive ? 'disabled' : ''} class="w-full bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-extrabold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-2">
-                    <span>${t._loadingDrive ? '⏳ Cargando audio de Drive...' : '▶ Reproducir Audio de Drive'}</span>
+                  <button type="button" onclick="loadAndPlayDriveTake('${t.id}', true)" ${t._loadingDrive ? 'disabled' : ''} class="w-full ${t._loadingDrive ? 'bg-sky-500 text-stone-950 btn-busy-active' : 'bg-amber-500 hover:bg-amber-400 text-stone-950'} disabled:opacity-90 font-extrabold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-2">
+                    ${t._loadingDrive ? '<span class="btn-busy-dot" style="background:#0c0a09;box-shadow:none;"></span><span>Descargando audio de Drive...</span>' : '<span>▶ Reproducir Audio de Drive</span>'}
                   </button>
                   ${t._missingDriveId ? `<div class="text-[11px] text-amber-400 text-center">⚠️ Tu script de Google Drive guardó el archivo sin devolver su ID. Pega arriba el enlace de Drive del archivo (o súbelo desde el móvil) para activar el Play.</div>` : ''}
                   ${t._streamBlocked ? `<div class="text-[11px] text-amber-400 text-center">⚠️ Google Drive requiere compartir el archivo como <strong>"Cualquier persona con el enlace"</strong> para reproducirlo aquí, o abrirlo con <strong>↗ Drive</strong>.</div>` : ''}
@@ -4710,11 +5405,13 @@
               : `<div class="text-[11px] th-muted">Audio no disponible en este dispositivo</div>`)
           }
           <div class="flex flex-wrap items-center justify-end gap-1.5">
+            <button type="button" onclick="extractTakeBpm('${t.id}')" ${t._extractingBpm ? 'disabled' : ''} class="th-input border hover:border-amber-500 th-accent px-2.5 py-1 rounded-lg font-bold ${t._extractingBpm ? 'btn-busy-active' : ''}">${t._extractingBpm ? '<span class="btn-busy-indicator"><span class="btn-busy-dot"></span><span>BPM...</span></span>' : '⏱️ BPM'}</button>
+            ${t.detectedBpm ? `<button type="button" onclick="applyDetectedTakeBpm(${t.detectedBpm})" class="bg-amber-500/20 border border-amber-500/40 hover:bg-amber-500/30 th-accent px-2.5 py-1 rounded-lg font-bold">Usar ${t.detectedBpm}</button>` : ''}
             <button type="button" onclick="startRenameTake('${t.id}')" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg font-bold">✎ Renombrar</button>
             <button type="button" onclick="startLinkDriveTake('${t.id}')" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg font-bold">🔗 Enlazar Drive</button>
             ${t.driveUrl
               ? `<a href="${esc(t.driveUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-bold">↗ Drive</a>`
-              : `<button type="button" onclick="uploadTakeToDrive('${t.id}')" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg font-bold">☁️ Subir a Drive</button>`
+              : `<button type="button" onclick="uploadTakeToDrive('${t.id}', this)" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg font-bold">☁️ Subir a Drive</button>`
             }
             <button type="button" onclick="deleteTake('${t.id}')" class="th-input border hover:border-rose-500 text-rose-400 px-2.5 py-1 rounded-lg font-bold">🗑 Borrar</button>
           </div>
@@ -5048,6 +5745,14 @@
     }
 
     function applySongToUI() {
+      syncFolderSelectors();
+      if (!Array.isArray(state.song.takes)) state.song.takes = [];
+      if (!state.song.takes.length && state.song.id) {
+        const matchingProj = (state.projects || []).find(p => p.id === state.song.id);
+        if (matchingProj && Array.isArray(matchingProj.takes) && matchingProj.takes.length) {
+          state.song.takes = JSON.parse(JSON.stringify(matchingProj.takes));
+        }
+      }
       const titleInp = document.getElementById('song-title-input');
       const folderSel = document.getElementById('song-folder-select');
       const baseInp = document.getElementById('base-chords-input');
@@ -5071,6 +5776,7 @@
       renderStructureList();
       renderRecStructureGuide();
       renderSongTakesList();
+      renderSongNotesList();
       hydrateTakesFromIdb();
       renderInspirationList();
       renderBankList();
@@ -5094,6 +5800,7 @@
           bpm: 112
         },
         structure: [],
+        notes: [],
         versions: [],
         takes: []
       };
@@ -5111,6 +5818,7 @@
       if (!state.song.base.voicings) state.song.base.voicings = {};
       if (!state.song.base.durations) state.song.base.durations = {};
       if (!Array.isArray(state.song.structure)) state.song.structure = [];
+      if (!Array.isArray(state.song.notes)) state.song.notes = [];
       if (!Array.isArray(state.song.versions)) state.song.versions = [];
       if (!Array.isArray(state.song.takes)) state.song.takes = [];
       applySongToUI();
@@ -5121,15 +5829,27 @@
       showToast(`📂 Cargada: ${state.song.title}`);
     }
 
+    function requestDeleteProject(id) {
+      state.pendingDeleteSongId = id;
+      renderSongsFoldersPage();
+    }
+
+    function cancelDeleteProject() {
+      state.pendingDeleteSongId = null;
+      renderSongsFoldersPage();
+    }
+
     function deleteProjectById(id) {
+      state.pendingDeleteSongId = null;
       state.projects = state.projects.filter(p => p.id !== id);
       saveLocalState();
       renderSongsModalList();
       renderSongsFoldersPage();
-      showToast('🗑 Canción eliminada de la lista');
+      saveCurrentProject(true, false);
+      showToast('🗑 Canción eliminada');
     }
 
-    async function saveCurrentProject(toCloud = true, notify = true) {
+    async function saveCurrentProject(toCloud = true, notify = true, btnEl = null) {
       state.song.updatedAt = Date.now();
       state.song.lockedBy = state.currentUser?.name || state.song.lockedBy || null;
       pushSongVersionSnapshot('Guardado en nube', true);
@@ -5140,6 +5860,8 @@
         originalFileName: t.originalFileName || t.name,
         author: t.author,
         duration: t.duration,
+        detectedBpm: t.detectedBpm || null,
+        detectedAnalysis: t.detectedAnalysis || null,
         createdAt: t.createdAt,
         driveFileId: t.driveFileId || extractDriveFileId(t.driveUrl) || '',
         driveUrl: t.driveUrl || ''
@@ -5148,10 +5870,13 @@
       const idx = state.projects.findIndex(p => p.id === cleanSong.id);
       if (idx >= 0) state.projects[idx] = cleanSong;
       else state.projects.unshift(cleanSong);
-      saveLocalState();
-      renderSongsFoldersPage();
 
+      saveLocalState();
+      renderSongsModalList();
+      renderSongsFoldersPage();
       if (!toCloud) return;
+
+      setButtonBusyState(btnEl, true, 'Guardando...');
       showGlobalProgress(40, 'Guardando en Google Drive...');
       try {
         const res = await fetch(GAS_WEBAPP_URL, {
@@ -5163,67 +5888,48 @@
             bank: state.bank
           })
         });
-        const data = await res.json().catch(() => ({}));
-        if (data && data.status === 'error') {
-          throw new Error(data.message || 'Error en Apps Script');
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          showGlobalProgress(100, '¡Guardado!');
+          if (notify) showToast('☁️ Canción guardada en Google Drive');
+        } else {
+          if (notify) showToast('⚠️ Guardado local; Drive respondió con error');
         }
-        if (notify) showToast(`☁️ Guardado en Google Drive (${state.projects.length} temas)`);
       } catch (e) {
-        if (notify) showToast('⚠️ Guardado localmente (revisa conexión a Drive)');
+        if (notify) showToast('⚠️ Sin conexión a Drive; guardado en local');
       } finally {
-        hideGlobalProgress();
+        setButtonBusyState(btnEl, false);
+        setTimeout(hideGlobalProgress, 500);
       }
     }
 
-    async function syncProjectsFromCloud(notify = false) {
-      if (notify) showGlobalProgress(35, 'Sincronizando repertorio...');
+    async function syncProjectsFromCloud(notify = true, btnEl = null) {
+      setButtonBusyState(btnEl, true, 'Sincronizando...');
+      showGlobalProgress(30, 'Sincronizando con Google Drive...');
       try {
         const res = await fetch(`${GAS_WEBAPP_URL}?action=getProjects&t=${Date.now()}`);
         const data = await res.json();
-        const cloudProjects = Array.isArray(data.projects) ? data.projects : null;
-        if (cloudProjects) {
-          if (cloudProjects.length === 0 && state.projects.length > 0) {
-            createJsonBackupSnapshot('Respaldo local (Drive estaba vacío)', true);
-            if (notify) showToast(`⚠️ Drive devolvió 0 temas; se conservan tus ${state.projects.length} temas locales`);
-          } else {
-            if (state.projects.length) {
-              createJsonBackupSnapshot('Auto-backup previo a sincronizar Drive', true);
-            }
-            const byId = new Map();
-            cloudProjects.forEach(p => { if (p && p.id) byId.set(p.id, p); });
-            state.projects.forEach(p => {
-              if (p && p.id && !byId.has(p.id)) byId.set(p.id, p);
-            });
-            state.projects = [...byId.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
-            const matchingOpen = state.projects.find(p => p.id === state.song.id);
-            if (matchingOpen && (matchingOpen.updatedAt || 0) > (state.song.updatedAt || 0)) {
-              state.song = JSON.parse(JSON.stringify(matchingOpen));
-              applySongToUI();
-            } else if (
-              state.projects.length &&
-              state.song.title === 'Nuevo Himno del Culto' &&
-              (!state.song.structure || state.song.structure.length === 0)
-            ) {
-              state.song = JSON.parse(JSON.stringify(state.projects[0]));
-              applySongToUI();
-            }
+        if (data && Array.isArray(data.projects)) {
+          if (state.projects.length && JSON.stringify(state.projects) !== JSON.stringify(data.projects)) {
+            createJsonBackupSnapshot('Auto-backup previo a sincronización Drive', true);
           }
-        }
-        if (Array.isArray(data.bank) && data.bank.length) {
-          state.bank = data.bank;
-        }
-        saveLocalState();
-        renderSongsModalList();
-        renderSongsFoldersPage();
-        renderBankList();
-        if (notify && (!cloudProjects || cloudProjects.length > 0 || state.projects.length === 0)) {
-          showToast(`☁️ Sincronizadas ${state.projects.length} canciones`);
+          state.projects = data.projects;
+          if (Array.isArray(data.bank) && data.bank.length) state.bank = data.bank;
+          saveLocalState();
+          renderSongsModalList();
+          renderSongsFoldersPage();
+          renderBankList();
+          const badge = document.getElementById('cloud-status-badge');
+          if (badge) {
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Drive Sincronizado (${state.projects.length})`;
+          }
+          if (notify) showToast(`☁️ Sincronizado (${state.projects.length} canciones)`);
         }
       } catch (e) {
         if (notify) showToast('⚠️ No se pudo conectar con Google Drive');
       } finally {
-        hideGlobalProgress();
+        setButtonBusyState(btnEl, false);
+        setTimeout(hideGlobalProgress, 400);
       }
     }
 
@@ -5240,60 +5946,816 @@
       const box = document.getElementById('songs-modal-list');
       if (!box) return;
       if (!state.projects.length) {
-        box.innerHTML = `<div class="text-xs th-muted text-center py-6">No hay canciones guardadas aún.</div>`;
+        box.innerHTML = `<div class="text-xs th-muted text-center py-6">No hay canciones guardadas aún. Pulsa <strong>💾 Guardar en Nube</strong> para subir la actual.</div>`;
         return;
       }
       box.innerHTML = state.projects.map(p => `
         <div class="th-subcard border rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
           <div class="min-w-0 flex-1">
-            <strong class="block text-sm truncate">${p.title || 'Sin título'}</strong>
-            <div class="th-muted truncate">${p.folder || 'Repertorio Activo'} • ${p.base?.chordsText || ''}</div>
+            <strong class="text-sm block truncate">${p.title || 'Sin título'}</strong>
+            <div class="th-muted truncate">${p.folder || 'Repertorio Activo'} • ${p.base?.chordsText || ''} • ${p.base?.bpm || 112} BPM</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" onclick="loadProjectById('${p.id}')" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3 py-1.5 rounded-lg">Abrir</button>
-            <button type="button" onclick="deleteProjectById('${p.id}')" class="th-input border hover:border-rose-500 text-rose-400 font-bold px-2.5 py-1.5 rounded-lg">✕</button>
           </div>
         </div>
       `).join('');
     }
 
+    function getAllAvailableFolders() {
+      const defaults = ['Setlist Próximo Bolo', 'Repertorio Activo', 'Versiones', 'Bocetos / Ideas'];
+      const set = new Set([...defaults, ...(state.customFolders || [])]);
+      (state.projects || []).forEach(p => {
+        if (p.folder && String(p.folder).trim()) set.add(String(p.folder).trim());
+      });
+      if (state.song?.folder) set.add(String(state.song.folder).trim());
+      return Array.from(set);
+    }
+
+    function syncFolderSelectors() {
+      const sel = document.getElementById('song-folder-select');
+      if (!sel) return;
+      const icons = {
+        'Setlist Próximo Bolo': '🎤 ',
+        'Repertorio Activo': '📂 ',
+        'Versiones': '🎸 ',
+        'Bocetos / Ideas': '💡 '
+      };
+      const folders = getAllAvailableFolders();
+      sel.innerHTML = folders.map(f => `<option value="${f.replace(/"/g, '&quot;')}">${icons[f] || '📁 '}${f}</option>`).join('');
+      if (state.song?.folder) sel.value = state.song.folder;
+    }
+
+    function createCustomFolder() {
+      const inp = document.getElementById('new-folder-name-input');
+      const name = (inp?.value || '').trim();
+      if (!name) return;
+      if (!Array.isArray(state.customFolders)) state.customFolders = [];
+      if (!getAllAvailableFolders().includes(name)) {
+        state.customFolders.push(name);
+      }
+      if (inp) inp.value = '';
+      syncFolderSelectors();
+      saveLocalState();
+      renderSongsFoldersPage();
+      showToast(`📁 Carpeta "${name}" creada`);
+    }
+
     function renderSongsFoldersPage() {
       const container = document.getElementById('songs-folders-container');
       if (!container) return;
-      const q = (document.getElementById('songs-page-search')?.value || '').trim().toLowerCase();
-      const folders = ['Setlist Próximo Bolo', 'Repertorio Activo', 'Versiones', 'Bocetos / Ideas'];
+      const query = (document.getElementById('songs-page-search')?.value || '').trim().toLowerCase();
+      const folders = getAllAvailableFolders();
+
+      const filtered = state.projects.filter(p =>
+        !query ||
+        (p.title || '').toLowerCase().includes(query) ||
+        (p.base?.chordsText || '').toLowerCase().includes(query)
+      );
 
       container.innerHTML = folders.map(folderName => {
-        const items = state.projects.filter(p => {
-          const f = p.folder || 'Repertorio Activo';
-          if (f !== folderName) return false;
-          if (!q) return true;
-          return (p.title || '').toLowerCase().includes(q) || (p.base?.chordsText || '').toLowerCase().includes(q);
-        });
+        const items = filtered.filter(p => (p.folder || 'Repertorio Activo') === folderName);
         return `
-          <div class="th-subcard border rounded-2xl p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h3 class="font-serif-title font-bold text-base th-accent">📁 ${folderName}</h3>
-              <span class="text-xs font-mono-code th-muted">${items.length} temas</span>
+          <details class="th-subcard border rounded-2xl overflow-hidden" open>
+            <summary class="px-4 py-3.5 flex items-center justify-between gap-2 hover:bg-amber-500/5">
+              <div class="flex items-center gap-2 min-w-0">
+                <h3 class="font-serif-title font-bold text-base th-accent truncate">📁 ${folderName}</h3>
+                <span class="text-xs font-mono-code th-muted shrink-0">(${items.length})</span>
+              </div>
+              <span class="chev th-muted font-bold shrink-0">▼</span>
+            </summary>
+            <div class="px-4 pb-4 pt-3 border-t space-y-2.5" style="border-color: var(--border-main);">
+              ${items.length
+                ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${items.map(p => {
+                    const isPendingDel = state.pendingDeleteSongId === p.id;
+                    const latestTake = Array.isArray(p.takes) && p.takes.length ? p.takes[0] : null;
+                    const isLoadingAudio = songListLoadingId === p.id;
+                    const isPlayingAudio = songListPlayingId === p.id;
+                    const recDur = latestTake ? (latestTake.duration || '--:--') : '--:--';
+                    const structSec = computeStructureDurationSeconds(p);
+                    const structDur = structSec > 0 ? formatSecondsToMmSs(structSec) : '--:--';
+                    return `
+                    <div class="th-card border rounded-xl p-3 space-y-2 text-xs">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                          <strong class="text-sm block truncate">${p.title || 'Sin título'}</strong>
+                          <div class="font-mono-code th-accent truncate">${p.base?.chordsText || ''}</div>
+                          <div class="th-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>${(p.structure || []).length} secciones • ${p.base?.bpm || 112} BPM</span>
+                            <span class="font-mono-code font-bold text-emerald-400" title="Duración grabación / Duración estructura">⏱️ ${recDur} / ${structDur}</span>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          ${latestTake ? `
+                            <button
+                              type="button"
+                              onclick="togglePlayLatestSongTake('${p.id}')"
+                              title="${isLoadingAudio ? 'Cargando grabación desde Drive...' : (isPlayingAudio ? 'Detener grabación' : `Oír última toma: ${latestTake.name}`)}"
+                              class="${isLoadingAudio ? 'bg-sky-500 text-stone-950 btn-busy-active' : (isPlayingAudio ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-emerald-600 hover:bg-emerald-500 text-white')} font-bold px-2.5 py-2 rounded-xl inline-flex items-center gap-1.5"
+                            >
+                              ${isLoadingAudio ? '<span class="btn-busy-dot" style="background:#0c0a09;box-shadow:none;"></span><span>Cargando...</span>' : (isPlayingAudio ? '■ Parar' : '▶')}
+                            </button>
+                          ` : ''}
+                          <button type="button" onclick="loadProjectById('${p.id}')" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3 py-2 rounded-xl">Abrir</button>
+                          <button type="button" onclick="requestDeleteProject('${p.id}')" title="Borrar canción" class="th-input border hover:border-rose-500 text-rose-400 font-bold px-2.5 py-2 rounded-xl">🗑</button>
+                        </div>
+                      </div>
+                      ${isPendingDel ? `
+                        <div class="bg-rose-950/50 border border-rose-500/50 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span class="text-rose-200 font-semibold">⚠️ ¿Borrar definitivamente <strong>"${p.title || 'esta canción'}"</strong>?</span>
+                          <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="cancelDeleteProject()" class="th-input border px-2.5 py-1 rounded-lg font-bold">Cancelar</button>
+                            <button type="button" onclick="deleteProjectById('${p.id}')" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1 rounded-lg font-extrabold">Confirmar Borrado</button>
+                          </div>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                  }).join('')}</div>`
+                : `<div class="text-xs th-muted">Sin canciones en esta carpeta.</div>`
+              }
             </div>
-            ${items.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              ${items.map(p => `
-                <div class="th-card border rounded-xl p-3 flex flex-col justify-between gap-2 text-xs">
-                  <div class="min-w-0">
-                    <strong class="block text-sm truncate">${p.title || 'Sin título'}</strong>
-                    <div class="font-mono-code th-accent truncate mt-0.5">${p.base?.chordsText || ''}</div>
-                    <div class="th-muted mt-0.5">${(p.structure || []).length} partes • ${p.base?.bpm || 112} BPM</div>
-                  </div>
-                  <div class="flex items-center justify-end gap-1.5 pt-1 border-t" style="border-color: var(--border-main);">
-                    <button type="button" onclick="loadProjectById('${p.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg">Abrir</button>
-                    <button type="button" onclick="deleteProjectById('${p.id}')" class="th-input border hover:border-rose-500 text-rose-400 font-bold px-2.5 py-1.5 rounded-lg">✕</button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>` : `<div class="text-xs th-muted italic">Carpeta vacía</div>`}
-          </div>
+          </details>
         `;
       }).join('');
+    }
+    function applyDetectedTakeBpm(bpm) {
+      const val = Math.max(40, Math.min(260, parseInt(bpm, 10) || 112));
+      setAllSectionsTempo(val);
+      showToast(`⏱️ Tempo de la canción ajustado a ${val} BPM`);
+    }
+
+    function computeChromaGoertzel(samples, startIdx, length, sampleRate) {
+      const chroma = new Float32Array(12);
+      if (length < 64) return chroma;
+      const step = length > 4096 ? Math.ceil(length / 4096) : 1;
+      const effSr = sampleRate / step;
+      const N = Math.floor(length / step);
+      if (N < 32) return chroma;
+
+      for (let midi = 36; midi <= 83; midi++) {
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        if (freq >= effSr * 0.45) continue;
+        const k = Math.round((N * freq) / effSr);
+        if (k <= 0 || k >= N / 2) continue;
+        const omega = (2 * Math.PI * k) / N;
+        const coeff = 2 * Math.cos(omega);
+        let q0 = 0, q1 = 0, q2 = 0;
+        for (let i = 0; i < N; i++) {
+          const w = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (N - 1));
+          q0 = coeff * q1 - q2 + samples[startIdx + i * step] * w;
+          q2 = q1;
+          q1 = q0;
+        }
+        const power = Math.max(0, q1 * q1 + q2 * q2 - q1 * q2 * coeff);
+        const octWeight = midi < 48 ? 1.25 : (midi > 72 ? 0.8 : 1.0);
+        chroma[midi % 12] += Math.sqrt(power) * octWeight;
+      }
+
+      let maxVal = 0;
+      for (let i = 0; i < 12; i++) if (chroma[i] > maxVal) maxVal = chroma[i];
+      if (maxVal > 0) {
+        for (let i = 0; i < 12; i++) chroma[i] /= maxVal;
+      }
+      return chroma;
+    }
+
+    function matchChromaToChord(chroma) {
+      const candidateTypes = ['maj', 'm', '7', 'm7', 'maj7', 'sus4', 'dim'];
+      let best = { label: 'NC', score: 0 };
+      for (let rootPc = 0; rootPc < 12; rootPc++) {
+        if (chroma[rootPc] < 0.25) continue;
+        for (const suf of candidateTypes) {
+          const ivs = CHORD_INTERVALS[suf] || [0, 4, 7];
+          let posScore = 0;
+          let normTemplate = 0;
+          const inSet = new Set();
+          ivs.forEach((iv, idx) => {
+            const pc = (rootPc + iv) % 12;
+            inSet.add(pc);
+            const w = idx === 0 ? 1.45 : (idx === 1 ? 1.15 : (idx === 2 ? 1.0 : 0.72));
+            posScore += chroma[pc] * w;
+            normTemplate += w * w;
+          });
+          let penalty = 0;
+          for (let pc = 0; pc < 12; pc++) {
+            if (!inSet.has(pc)) penalty += chroma[pc] * 0.42;
+          }
+          const score = (posScore - penalty) / Math.sqrt(normTemplate);
+          if (score > best.score) {
+            const rootName = NOTES_SHARP[rootPc];
+            best = { label: suf === 'maj' ? rootName : (rootName + suf), score };
+          }
+        }
+      }
+      return best.score > 0.35 ? best.label : 'NC';
+    }
+
+    function analyzeAudioChordsAndStructure(audioBuffer, fallbackBpm = 112) {
+      const sr = audioBuffer.sampleRate;
+      const ch0 = audioBuffer.getChannelData(0);
+      const totalDur = audioBuffer.duration;
+      const bpm = estimateBpmFromAudioBuffer(audioBuffer) || fallbackBpm || 112;
+      const timeSig = detectTimeSignatureFromAudioBuffer(audioBuffer, bpm);
+      const beatsPerBar = timeSig === '3/4' ? 3 : (timeSig === '2/4' ? 2 : 4);
+      const barSec = beatsPerBar * (60 / bpm);
+      const numBars = Math.max(1, Math.min(200, Math.floor(totalDur / barSec)));
+
+      const bars = [];
+      let avgRmsAll = 0;
+      for (let b = 0; b < numBars; b++) {
+        const startIdx = Math.floor(b * barSec * sr);
+        const len = Math.min(ch0.length - startIdx, Math.floor(barSec * sr));
+        if (len < sr * 0.25) break;
+
+        let sumSq = 0;
+        const step = 4;
+        let cnt = 0;
+        for (let i = 0; i < len; i += step) {
+          const v = ch0[startIdx + i];
+          sumSq += v * v;
+          cnt++;
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, cnt));
+        avgRmsAll += rms;
+
+        const chroma = computeChromaGoertzel(ch0, startIdx, len, sr);
+        const chord = matchChromaToChord(chroma);
+        bars.push({ idx: b, chord, rms });
+      }
+      if (!bars.length) return null;
+      avgRmsAll /= bars.length;
+
+      // Suavizado temporal para eliminar micro-errores de 1 compás aislado entre iguales
+      for (let i = 1; i < bars.length - 1; i++) {
+        if (bars[i - 1].chord === bars[i + 1].chord && bars[i].chord !== bars[i - 1].chord) {
+          bars[i].chord = bars[i - 1].chord;
+        }
+      }
+
+      // Agrupación en bloques de 4 compases y fusión de vueltas idénticas consecutivas
+      const rawBlocks = [];
+      const blockSize = 4;
+      for (let i = 0; i < bars.length; i += blockSize) {
+        const slice = bars.slice(i, i + blockSize);
+        const validChords = slice.map(x => x.chord).filter(c => c !== 'NC');
+        const seq = validChords.length ? validChords : ['NC'];
+        const blockRms = slice.reduce((acc, x) => acc + x.rms, 0) / slice.length;
+        const sig = seq.join(' - ');
+
+        if (rawBlocks.length && rawBlocks[rawBlocks.length - 1].chordsText === sig) {
+          rawBlocks[rawBlocks.length - 1].repeats += 1;
+          rawBlocks[rawBlocks.length - 1].rms = (rawBlocks[rawBlocks.length - 1].rms + blockRms) / 2;
+        } else {
+          rawBlocks.push({
+            chordsText: sig,
+            repeats: 1,
+            rms: blockRms
+          });
+        }
+      }
+
+      // Asignación de roles estructurales según posición y energía RMS
+      const patternRoles = new Map();
+      let partLetterCode = 65;
+      const sections = rawBlocks.map((blk, idx) => {
+        const isFirst = idx === 0;
+        const isLast = idx === rawBlocks.length - 1 && rawBlocks.length > 2;
+        const highEnergy = blk.rms >= avgRmsAll * 1.12;
+        const lowEnergy = blk.rms <= avgRmsAll * 0.72;
+
+        let role = 'Estrofa';
+        let name = '';
+        if (isFirst && (lowEnergy || blk.chordsText === 'NC') && rawBlocks.length > 2) {
+          role = 'Intro';
+          name = 'Intro';
+        } else if (isLast && lowEnergy) {
+          role = 'Outro';
+          name = 'Outro';
+        } else if (highEnergy) {
+          role = 'Estribillo';
+          if (!patternRoles.has(blk.chordsText)) {
+            patternRoles.set(blk.chordsText, `Estribillo ${String.fromCharCode(partLetterCode++)}`);
+          }
+          name = patternRoles.get(blk.chordsText);
+        } else {
+          role = idx > 1 && !patternRoles.has(blk.chordsText) && patternRoles.size >= 2 ? 'Puente' : 'Estrofa';
+          if (!patternRoles.has(blk.chordsText)) {
+            patternRoles.set(blk.chordsText, `${role} ${String.fromCharCode(partLetterCode++)}`);
+          }
+          name = patternRoles.get(blk.chordsText);
+        }
+
+        return {
+          role,
+          name,
+          chordsText: blk.chordsText,
+          repeats: blk.repeats,
+          bpm,
+          timeSig
+        };
+      });
+
+      const firstMusical = sections.find(s => s.chordsText && s.chordsText !== 'NC');
+      return {
+        bpm,
+        timeSig,
+        baseChordsText: firstMusical ? firstMusical.chordsText : 'D - G - A - D',
+        sections
+      };
+    }
+
+    async function extractTakeBpm(id) {
+      const take = (state.song.takes || []).find(t => t.id === id);
+      if (!take) return;
+      take._extractingBpm = true;
+      renderSongTakesList();
+
+      try {
+        let blob = await getTakeBlobIdb(id);
+        if (!blob && take.url && take.url.startsWith('blob:')) {
+          const r = await fetch(take.url);
+          blob = await r.blob();
+        }
+        if (!blob && (extractDriveFileId(take.driveUrl) || take.driveFileId)) {
+          await loadAndPlayDriveTake(id, false);
+          blob = await getTakeBlobIdb(id);
+        }
+        if (!blob) {
+          throw new Error('Carga o reproduce primero el audio en este dispositivo');
+        }
+        const arrayBuf = await blob.arrayBuffer();
+        const ctx = getAudioCtx();
+        const audioBuffer = await ctx.decodeAudioData(arrayBuf.slice(0));
+        if (!take.duration || take.duration === '--:--') {
+          take.duration = formatSecondsToMmSs(audioBuffer.duration);
+        }
+        const bpm = estimateBpmFromAudioBuffer(audioBuffer);
+        if (!bpm) {
+          throw new Error('No se detectó un pulso estable en este audio');
+        }
+        take.detectedBpm = bpm;
+        delete take._extractingBpm;
+        saveLocalState();
+        const proj = state.projects.find(p => p.id === state.song.id);
+        if (proj && Array.isArray(proj.takes)) {
+          const pt = proj.takes.find(x => x.id === id);
+          if (pt) {
+            pt.detectedBpm = bpm;
+            pt.duration = take.duration;
+          }
+          saveLocalState();
+        }
+        renderSongTakesList();
+        showToast(`⏱️ BPM aproximado detectado: ~${bpm} BPM`);
+      } catch (e) {
+        delete take._extractingBpm;
+        renderSongTakesList();
+        showToast(`⚠️ ${e.message || 'No se pudo calcular el BPM'}`);
+      }
+    }
+
+    async function extractTakeChordsAndStructure(id) {
+      const take = (state.song.takes || []).find(t => t.id === id);
+      if (!take) return;
+      take._extractingStructure = true;
+      renderSongTakesList();
+
+      try {
+        let blob = await getTakeBlobIdb(id);
+        if (!blob && take.url && take.url.startsWith('blob:')) {
+          const r = await fetch(take.url);
+          blob = await r.blob();
+        }
+        if (!blob && (extractDriveFileId(take.driveUrl) || take.driveFileId)) {
+          await loadAndPlayDriveTake(id, false);
+          blob = await getTakeBlobIdb(id);
+        }
+        if (!blob) {
+          throw new Error('Carga o reproduce primero el audio en este dispositivo');
+        }
+        const arrayBuf = await blob.arrayBuffer();
+        const ctx = getAudioCtx();
+        const audioBuffer = await ctx.decodeAudioData(arrayBuf.slice(0));
+        if (!take.duration || take.duration === '--:--') {
+          take.duration = formatSecondsToMmSs(audioBuffer.duration);
+        }
+        const analysis = analyzeAudioChordsAndStructure(audioBuffer, take.detectedBpm || Number(state.song.base.bpm) || 112);
+        if (!analysis || !analysis.sections.length) {
+          throw new Error('No se pudieron identificar acordes claros en el audio');
+        }
+        take.detectedBpm = analysis.bpm;
+        take.detectedAnalysis = analysis;
+        delete take._extractingStructure;
+        saveLocalState();
+        const proj = state.projects.find(p => p.id === state.song.id);
+        if (proj && Array.isArray(proj.takes)) {
+          const pt = proj.takes.find(x => x.id === id);
+          if (pt) {
+            pt.detectedBpm = analysis.bpm;
+            pt.detectedAnalysis = analysis;
+            pt.duration = take.duration;
+          }
+          saveLocalState();
+        }
+        renderSongTakesList();
+        showToast(`🎸 Extraídos ${analysis.sections.length} bloques (~${analysis.bpm} BPM • ${analysis.timeSig || '4/4'})`);
+      } catch (e) {
+        delete take._extractingStructure;
+        renderSongTakesList();
+        showToast(`⚠️ ${e.message || 'No se pudieron extraer acordes del audio'}`);
+      }
+    }
+
+    function applyExtractedTakeToBase(id) {
+      const take = (state.song.takes || []).find(t => t.id === id);
+      const analysis = take?.detectedAnalysis;
+      if (!analysis || !analysis.baseChordsText) return;
+      state.song.base.chordsText = analysis.baseChordsText;
+      state.song.base.voicings = {};
+      state.song.base.durations = {};
+      if (analysis.bpm) state.song.base.bpm = analysis.bpm;
+      if (analysis.timeSig) state.song.base.timeSig = analysis.timeSig;
+      applySongToUI();
+      recordSongHistory();
+      saveLocalState();
+      showToast(`🎸 Rueda Base actualizada: ${analysis.baseChordsText} (${analysis.timeSig || state.song.base.timeSig})`);
+    }
+
+    function applyExtractedTakeToStructure(id) {
+      const take = (state.song.takes || []).find(t => t.id === id);
+      const analysis = take?.detectedAnalysis;
+      if (!analysis || !Array.isArray(analysis.sections) || !analysis.sections.length) return;
+      const bpm = analysis.bpm || Number(state.song.base.bpm) || 112;
+      const ts = analysis.timeSig || state.song.base.timeSig || '4/4';
+      const st = state.song.base.style || 'folk';
+
+      state.song.base.chordsText = analysis.baseChordsText || state.song.base.chordsText;
+      state.song.base.voicings = {};
+      state.song.base.durations = {};
+      state.song.base.bpm = bpm;
+      state.song.base.timeSig = ts;
+      state.song.structure = analysis.sections.map((s, idx) => ({
+        id: 'sec_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+        role: s.role || 'Estrofa',
+        name: s.name || `Parte ${idx + 1}`,
+        chordsText: s.chordsText,
+        voicings: {},
+        durations: {},
+        style: st,
+        timeSig: s.timeSig || ts,
+        bpm,
+        repeats: Math.max(1, Number(s.repeats) || 1),
+        lyrics: '',
+        isBreak: s.chordsText === 'NC'
+      }));
+      applySongToUI();
+      recordSongHistory();
+      saveLocalState();
+      showToast(`🎼 Estructura aplicada (${state.song.structure.length} secciones • ${bpm} BPM • ${ts})`);
+    }
+
+    function renderSongTakesList() {
+      const list = document.getElementById('song-takes-list');
+      const countLbl = document.getElementById('takes-count-lbl');
+      const takes = state.song.takes || [];
+      if (countLbl) countLbl.textContent = String(takes.length);
+      if (!list) return;
+      if (!takes.length) {
+        list.innerHTML = `<div class="text-xs th-muted text-center py-4">Aún no hay tomas grabadas para esta canción.</div>`;
+        return;
+      }
+      const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      list.innerHTML = takes.map(t => {
+        const hasRealDriveId = Boolean(extractDriveFileId(t.driveUrl) || t.driveFileId);
+        const analysis = t.detectedAnalysis;
+        return `
+        <div class="th-card border rounded-xl p-2.5 space-y-1.5 text-xs">
+          ${t._renaming ? `
+            <form onsubmit="event.preventDefault(); saveRenameTake('${t.id}');" class="flex items-center gap-1.5">
+              <input id="take-rename-inp-${t.id}" type="text" value="${esc(t.name)}" onkeydown="if(event.key==='Escape'){event.preventDefault();cancelRenameTake('${t.id}');}" class="flex-1 th-input border rounded-lg px-2 py-1 text-xs font-bold focus:outline-none focus:border-amber-500" />
+              <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-bold">✓</button>
+              <button type="button" onclick="cancelRenameTake('${t.id}')" class="th-input border px-2 py-1 rounded-lg font-bold">✕</button>
+            </form>
+          ` : `
+            <div class="flex items-center justify-between gap-2">
+              <strong class="truncate">${esc(t.name)}</strong>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${t.detectedBpm ? `<span class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 th-accent">~${t.detectedBpm} BPM</span>` : ''}
+                <span class="font-mono-code text-[11px] th-muted">${esc(t.duration || '')}</span>
+              </div>
+            </div>
+          `}
+          ${t._linkingDrive ? `
+            <form onsubmit="event.preventDefault(); saveLinkDriveTake('${t.id}');" class="flex items-center gap-1.5">
+              <input id="take-drive-inp-${t.id}" type="text" placeholder="Pega enlace de Drive (https://drive.google.com/file/d/...)" value="${hasRealDriveId ? esc(t.driveUrl) : ''}" onkeydown="if(event.key==='Escape'){event.preventDefault();cancelLinkDriveTake('${t.id}');}" class="flex-1 th-input border rounded-lg px-2 py-1 text-[11px] font-mono-code focus:outline-none focus:border-amber-500" />
+              <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-bold">✓</button>
+              <button type="button" onclick="cancelLinkDriveTake('${t.id}')" class="th-input border px-2 py-1 rounded-lg font-bold">✕</button>
+            </form>
+          ` : ''}
+            ${t.url
+            ? `<audio id="take-audio-${t.id}" controls preload="metadata" onloadedmetadata="updateTakeDurationFromAudioEl('${t.id}', this)" onerror="handleTakeAudioError('${t.id}')" src="${esc(t.url)}" class="w-full h-8"></audio>`
+            : (t.driveUrl
+              ? `<div class="space-y-1.5">
+                  <button type="button" onclick="loadAndPlayDriveTake('${t.id}', true)" ${t._loadingDrive ? 'disabled' : ''} class="w-full ${t._loadingDrive ? 'bg-sky-500 text-stone-950 btn-busy-active' : 'bg-amber-500 hover:bg-amber-400 text-stone-950'} disabled:opacity-90 font-extrabold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-2">
+                    ${t._loadingDrive ? '<span class="btn-busy-dot" style="background:#0c0a09;box-shadow:none;"></span><span>Descargando audio de Drive...</span>' : '<span>▶ Reproducir Audio de Drive</span>'}
+                  </button>
+                  ${t._missingDriveId ? `<div class="text-[11px] text-amber-400 text-center">⚠️ Tu script de Google Drive guardó el archivo sin devolver su ID. Pega arriba el enlace de Drive del archivo (o súbelo desde el móvil) para activar el Play.</div>` : ''}
+                  ${t._streamBlocked ? `<div class="text-[11px] text-amber-400 text-center">⚠️ Google Drive requiere compartir el archivo como <strong>"Cualquier persona con el enlace"</strong> para reproducirlo aquí, o abrirlo con <strong>↗ Drive</strong>.</div>` : ''}
+                </div>`
+              : `<div class="text-[11px] th-muted">Audio no disponible en este dispositivo</div>`)
+          }
+          ${analysis && Array.isArray(analysis.sections) && analysis.sections.length ? `
+            <div class="th-subcard border border-amber-500/35 rounded-xl p-2 space-y-1.5 text-[11px]">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="font-bold th-accent">🎼 Análisis: ${analysis.sections.length} partes (~${analysis.bpm} BPM • ${analysis.timeSig || '4/4'})</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="applyExtractedTakeToBase('${t.id}')" class="th-input border hover:border-amber-500 th-accent px-2 py-0.5 rounded-lg font-bold">Usar Rueda</button>
+                  <button type="button" onclick="applyExtractedTakeToStructure('${t.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-0.5 rounded-lg font-bold">Aplicar Estructura</button>
+                </div>
+              </div>
+              <div class="space-y-0.5 max-h-24 overflow-y-auto font-mono-code">
+                ${analysis.sections.map(s => `<div class="truncate"><span class="th-muted">${esc(s.name)} (x${s.repeats}):</span> <strong class="th-accent">${esc(s.chordsText)}</strong></div>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+          <div class="flex flex-wrap items-center justify-end gap-1.5">
+            <button type="button" onclick="extractTakeChordsAndStructure('${t.id}')" ${t._extractingStructure ? 'disabled' : ''} class="th-input border hover:border-amber-500 th-accent px-2.5 py-1 rounded-lg font-bold ${t._extractingStructure ? 'btn-busy-active' : ''}">${t._extractingStructure ? '<span class="btn-busy-indicator"><span class="btn-busy-dot"></span><span>Analizando...</span></span>' : '🎸 Acordes/Estr.'}</button>
+            <button type="button" onclick="extractTakeBpm('${t.id}')" ${t._extractingBpm ? 'disabled' : ''} class="th-input border hover:border-amber-500 th-accent px-2.5 py-1 rounded-lg font-bold ${t._extractingBpm ? 'btn-busy-active' : ''}">${t._extractingBpm ? '<span class="btn-busy-indicator"><span class="btn-busy-dot"></span><span>BPM...</span></span>' : '⏱️ BPM'}</button>
+            ${t.detectedBpm ? `<button type="button" onclick="applyDetectedTakeBpm(${t.detectedBpm})" class="bg-amber-500/20 border border-amber-500/40 hover:bg-amber-500/30 th-accent px-2.5 py-1 rounded-lg font-bold">Usar ${t.detectedBpm}</button>` : ''}
+            <button type="button" onclick="startRenameTake('${t.id}')" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg font-bold">✎ Renombrar</button>
+            <button type="button" onclick="startLinkDriveTake('${t.id}')" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg font-bold">🔗 Enlazar Drive</button>
+            ${t.driveUrl
+              ? `<a href="${esc(t.driveUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-bold">↗ Drive</a>`
+              : `<button type="button" onclick="uploadTakeToDrive('${t.id}', this)" class="th-input border hover:border-amber-500 px-2.5 py-1 rounded-lg font-bold">☁️ Subir a Drive</button>`
+            }
+            <button type="button" onclick="deleteTake('${t.id}')" class="th-input border hover:border-rose-500 text-rose-400 px-2.5 py-1 rounded-lg font-bold">🗑 Borrar</button>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    let songListAudioEl = null;
+    let songListPlayingId = null;
+    let songListLoadingId = null;
+
+    function stopSongListAudio() {
+      if (songListAudioEl) {
+        try {
+          songListAudioEl.pause();
+          songListAudioEl.src = '';
+        } catch (e) {}
+        songListAudioEl = null;
+      }
+      songListLoadingId = null;
+      songListPlayingId = null;
+      renderSongsFoldersPage();
+    }
+
+    async function togglePlayLatestSongTake(projectId) {
+      if (songListPlayingId === projectId || songListLoadingId === projectId) {
+        stopSongListAudio();
+        return;
+      }
+      stopSongListAudio();
+      const proj = state.projects.find(p => p.id === projectId);
+      const take = proj && Array.isArray(proj.takes) && proj.takes.length ? proj.takes[0] : null;
+      if (!take) return;
+
+      songListLoadingId = projectId;
+      renderSongsFoldersPage();
+
+      try {
+        let blob = await getTakeBlobIdb(take.id);
+        let playUrl = blob ? URL.createObjectURL(blob) : '';
+        if (!playUrl) {
+          const fileId = extractDriveFileId(take.driveUrl) || take.driveFileId || '';
+          const params = new URLSearchParams({
+            action: 'getAudioTake',
+            takeId: take.id || '',
+            fileName: take.originalFileName || take.name || '',
+            songTitle: proj.title || '',
+            t: String(Date.now())
+          });
+          if (fileId) params.set('fileId', fileId);
+          const res = await fetch(`${GAS_WEBAPP_URL}?${params.toString()}`);
+          const data = await res.json();
+          if (data && data.base64Data) {
+            const guessedMime = (data.mimeType && data.mimeType.startsWith('audio/'))
+              ? data.mimeType
+              : (/\.m4a$/i.test(take.name) ? 'audio/mp4' : (/\.mp3$/i.test(take.name) ? 'audio/mpeg' : (/\.wav$/i.test(take.name) ? 'audio/wav' : 'audio/webm')));
+            blob = base64ToBlob(data.base64Data, guessedMime);
+            await saveTakeBlobIdb(take.id, blob);
+            playUrl = URL.createObjectURL(blob);
+          } else if (fileId) {
+            playUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`;
+          }
+        }
+        if (!playUrl) throw new Error('Audio no disponible');
+
+        const audio = new Audio(playUrl);
+        songListAudioEl = audio;
+        audio.onloadedmetadata = () => {
+          if (isFinite(audio.duration) && audio.duration > 0) {
+            const fmt = formatSecondsToMmSs(audio.duration);
+            if (take.duration !== fmt) {
+              take.duration = fmt;
+              saveLocalState();
+              renderSongsFoldersPage();
+            }
+          }
+        };
+        audio.onplaying = () => {
+          if (songListAudioEl === audio) {
+            songListLoadingId = null;
+            songListPlayingId = projectId;
+            renderSongsFoldersPage();
+          }
+        };
+        audio.onended = () => stopSongListAudio();
+        audio.onerror = () => {
+          stopSongListAudio();
+          showToast('⚠️ No se pudo reproducir el audio desde Drive');
+        };
+        await audio.play();
+        if (songListAudioEl === audio && songListLoadingId === projectId) {
+          songListLoadingId = null;
+          songListPlayingId = projectId;
+          renderSongsFoldersPage();
+        }
+      } catch (e) {
+        stopSongListAudio();
+        showToast('⚠️ No se pudo cargar la grabación');
+      }
+    }
+
+    function audioBufferToWavBlob(audioBuffer) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const length = audioBuffer.length;
+      const bytesPerSample = 2;
+      const blockAlign = numChannels * bytesPerSample;
+      const dataSize = length * blockAlign;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * blockAlign, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      const channels = [];
+      for (let c = 0; c < numChannels; c++) channels.push(audioBuffer.getChannelData(c));
+      let offset = 44;
+      for (let i = 0; i < length; i++) {
+        for (let c = 0; c < numChannels; c++) {
+          const sample = Math.max(-1, Math.min(1, channels[c][i]));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    async function ensureLameJsLoaded() {
+      if (window.lamejs && window.lamejs.Mp3Encoder) return true;
+      return await new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';
+        s.onload = () => resolve(Boolean(window.lamejs && window.lamejs.Mp3Encoder));
+        s.onerror = () => resolve(false);
+        document.head.appendChild(s);
+      });
+    }
+
+    function encodeAudioBufferToMp3Blob(audioBuffer) {
+      const sampleRate = audioBuffer.sampleRate;
+      const leftF32 = audioBuffer.getChannelData(0);
+      const len = leftF32.length;
+      const samples = new Int16Array(len);
+      for (let i = 0; i < len; i++) {
+        const s = Math.max(-1, Math.min(1, leftF32[i]));
+        samples[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      const mp3enc = new window.lamejs.Mp3Encoder(1, sampleRate, 128);
+      const blockSize = 1152;
+      const mp3Data = [];
+      for (let i = 0; i < samples.length; i += blockSize) {
+        const chunk = samples.subarray(i, i + blockSize);
+        const mp3buf = mp3enc.encodeBuffer(chunk);
+        if (mp3buf.length > 0) mp3Data.push(mp3buf);
+      }
+      const endBuf = mp3enc.flush();
+      if (endBuf.length > 0) mp3Data.push(endBuf);
+      return new Blob(mp3Data, { type: 'audio/mp3' });
+    }
+
+    async function exportStructureToMp3() {
+      if (!state.song.structure.length) {
+        showToast('Añade primero alguna sección a la estructura');
+        return;
+      }
+      const totalSec = computeStructureDurationSeconds(state.song);
+      if (totalSec <= 0) return;
+
+      const btn = document.getElementById('btn-export-struct-mp3');
+      setButtonBusyState(btn, true, 'Exportando...');
+      showGlobalProgress(30, 'Renderizando estructura a audio...');
+
+      try {
+        const sampleRate = 44100;
+        const offline = new OfflineAudioContext(1, Math.ceil((totalSec + 1.2) * sampleRate), sampleRate);
+        const origCtx = audioCtx;
+        const origBus = rhythmBus;
+        audioCtx = offline;
+        rhythmBus = offline.destination;
+
+        let cursorSec = 0;
+        try {
+          state.song.structure.forEach(sec => {
+            const chords = sec.isBreak ? ['NC'] : splitChordsText(sec.chordsText);
+            const reps = Math.max(1, Number(sec.repeats) || 1);
+            const bpm = Math.max(40, Math.min(260, Number(sec.bpm) || 112));
+            const ts = sec.timeSig || '4/4';
+            const beats = ts === '3/4' ? 3 : (ts === '2/4' ? 2 : (ts === '6/8' ? 3 : 4));
+            const beatSec = 60 / bpm;
+
+            for (let r = 0; r < reps; r++) {
+              let barProgress = 0;
+              chords.forEach((tok, cIdx) => {
+                const parsed = parseChordSymbol(tok);
+                const vIdx = sec.voicings?.[cIdx] || 0;
+                const frac = Number(sec.durations?.[cIdx]) || 1;
+                const beatOffset = Math.round(barProgress * beats) % beats;
+                const stepSec = beats * beatSec * frac;
+
+                if (state.structMetronomeClick) {
+                  const activeBeats = Math.max(1, Math.round(beats * frac));
+                  for (let b = 0; b < activeBeats; b++) {
+                    playClickSound(((beatOffset + b) % beats) === 0, cursorSec + b * beatSec);
+                  }
+                }
+                if (parsed && !parsed.isSilence) {
+                  const delayedBus = offline.createGain();
+                  delayedBus.gain.setValueAtTime(1, cursorSec);
+                  delayedBus.connect(offline.destination);
+                  const voicings = getChordVoicings(parsed, 16);
+                  const frets = voicings[vIdx % voicings.length] || voicings[0];
+                  const activeBeats = Math.max(1, Math.round(beats * frac));
+                  for (let i = 0; i < activeBeats; i++) {
+                    const b = (beatOffset + i) % beats;
+                    const t = cursorSec + i * beatSec;
+                    if (b % 2 === 0) {
+                      playBassRoot(parsed, t, b === 2, 0.34, delayedBus);
+                      if (frac < 1 && i === 0) playChordStrum(frets, t + 0.01, 'down', beatSec * 0.78, 0.22, false, delayedBus);
+                    } else {
+                      playChordStrum(frets, t, 'down', beatSec * 0.72, 0.22, false, delayedBus);
+                    }
+                  }
+                }
+                barProgress = Math.round((barProgress + frac) * 100) / 100;
+                if (barProgress >= 0.99) barProgress = 0;
+                cursorSec += stepSec;
+              });
+            }
+          });
+        } finally {
+          audioCtx = origCtx;
+          rhythmBus = origBus;
+        }
+
+        const rendered = await offline.startRendering();
+        showGlobalProgress(75, 'Codificando MP3...');
+        const hasLame = await ensureLameJsLoaded();
+        const blob = hasLame ? encodeAudioBufferToMp3Blob(rendered) : audioBufferToWavBlob(rendered);
+        const ext = hasLame ? 'mp3' : 'wav';
+        const safeName = (state.song.title || 'estructura').replace(/[^a-zA-Z0-9_\-\sáéíóúñÁÉÍÓÚÑ]/g, '').trim().replace(/\s+/g, '_') || 'estructura';
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}.${ext}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`🎵 Estructura exportada (${safeName}.${ext})`);
+      } catch (e) {
+        showToast(`⚠️ Error al exportar audio: ${e.message || 'fallo de renderizado'}`);
+      } finally {
+        setButtonBusyState(btn, false);
+        hideGlobalProgress();
+      }
     }
 
     function exportProjectsJson(alsoStoreSnapshot = false) {
@@ -5402,6 +6864,7 @@
                 <div class="text-[11px] italic th-muted">${chordToLatin(parsed)}</div>
               </div>
               ${renderChordSvg(frets, true)}
+              <button type="button" onclick="event.stopPropagation(); sendDictChordToBase('${rawTok}')" class="w-full mt-1 bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-400 rounded-lg py-1 px-1.5 text-[10px] font-bold">+ Rueda</button>
             </div>
           `);
         });
@@ -5409,6 +6872,12 @@
 
       if (badge) badge.textContent = `${cards.length} posiciones`;
       grid.innerHTML = cards.join('');
+    }
+
+    function sendDictChordToBase(rawTok) {
+      appendChordTokenWithAutoFraction(rawTok);
+      const parsed = parseChordSymbol(rawTok);
+      showToast(`✅ ${parsed ? parsed.display : rawTok} enviado a la Rueda Base`);
     }
 
     function resetFretboardDetector() {
@@ -6052,7 +7521,7 @@
         return;
       }
       const btn = document.getElementById('btn-imp-search');
-      if (btn) btn.disabled = true;
+      setButtonBusyState(btn, true, 'Buscando...');
       setImporterStatus(true, `Buscando acordes y estructura de "${q}"...`, true, false);
       document.getElementById('imp-preview-wrap')?.classList.add('hidden');
       document.getElementById('imp-actions-bar')?.classList.add('hidden');
@@ -6070,7 +7539,7 @@
       } catch (e) {
         setImporterStatus(true, `No se pudo extraer automáticamente (${e.message || 'error de red'}). Puedes probar con otro nombre o pegar los acordes en "📋 Pegar Texto".`, false, true);
       } finally {
-        if (btn) btn.disabled = false;
+        setButtonBusyState(btn, false);
       }
     }
 
@@ -6081,7 +7550,7 @@
         return;
       }
       const btn = document.getElementById('btn-imp-url');
-      if (btn) btn.disabled = true;
+      setButtonBusyState(btn, true, 'Leyendo...');
       setImporterStatus(true, 'Leyendo enlace y extrayendo acordes y estructura...', true, false);
       document.getElementById('imp-preview-wrap')?.classList.add('hidden');
       document.getElementById('imp-actions-bar')?.classList.add('hidden');
@@ -6107,7 +7576,7 @@
       } catch (e) {
         setImporterStatus(true, `No se pudo leer ese enlace (${e.message || 'acceso restringido'}). Si la web tiene protección, copia los acordes y pégalos en "📋 Pegar Texto".`, false, true);
       } finally {
-        if (btn) btn.disabled = false;
+        setButtonBusyState(btn, false);
       }
     }
 
@@ -6353,6 +7822,9 @@
       const isAuthed = checkCultAuthGate();
       if (isAuthed && !state.currentUser) {
         openUserModal();
+      }
+      if (state.projects.length) {
+        createJsonBackupSnapshot('Punto de retorno: pre-mejora audio y grabaciones', true);
       }
       applySongToUI();
       recordSongHistory(true);
