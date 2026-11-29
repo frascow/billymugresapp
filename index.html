@@ -1704,7 +1704,7 @@
     async function loadAndPlayDriveTake(id, autoPlay = true) {
       const take = (state.song.takes || []).find(t => t.id === id);
       if (!take) return;
-      if (take.url) {
+      if (take.url && take.url.startsWith('blob:')) {
         const el = document.getElementById(`take-audio-${id}`);
         if (el && autoPlay) el.play().catch(() => {});
         return;
@@ -1712,6 +1712,7 @@
       const fileId = extractDriveFileId(take.driveUrl) || take.driveFileId || '';
 
       take._loadingDrive = true;
+      delete take._streamBlocked;
       renderSongTakesList();
       try {
         const params = new URLSearchParams({
@@ -1734,11 +1735,14 @@
         if (!data || !data.base64Data) {
           throw new Error(data?.message || 'Sin datos binarios directos');
         }
-        const guessedMime = data.mimeType || (/\.m4a$/i.test(take.name) ? 'audio/mp4' : (/\.mp3$/i.test(take.name) ? 'audio/mpeg' : (/\.wav$/i.test(take.name) ? 'audio/wav' : 'audio/webm')));
+        const guessedMime = (data.mimeType && data.mimeType.startsWith('audio/'))
+          ? data.mimeType
+          : (/\.m4a$/i.test(take.name) ? 'audio/mp4' : (/\.mp3$/i.test(take.name) ? 'audio/mpeg' : (/\.wav$/i.test(take.name) ? 'audio/wav' : 'audio/webm')));
         const blob = base64ToBlob(data.base64Data, guessedMime);
         await saveTakeBlobIdb(id, blob);
         take.url = URL.createObjectURL(blob);
         delete take._loadingDrive;
+        delete take._streamBlocked;
         saveLocalState();
         renderSongTakesList();
         if (autoPlay) {
@@ -1754,9 +1758,9 @@
           showToast('⚠️ Pega el enlace del archivo de Google Drive para vincular el Play');
           return;
         }
-        const directStreamUrl = `https://docs.google.com/uc?export=open&id=${encodeURIComponent(resolvedFileId)}`;
+        const directStreamUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(resolvedFileId)}&export=download&confirm=t`;
         take.url = directStreamUrl;
-        take._fallbackDriveUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(resolvedFileId)}&export=download&confirm=t`;
+        take._fallbackDriveUrl = `https://docs.google.com/uc?export=open&id=${encodeURIComponent(resolvedFileId)}`;
         saveLocalState();
         renderSongTakesList();
         if (autoPlay) {
