@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>La Increíble Herramienta de los Billy Mugre's Cult</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -265,6 +268,23 @@
           <span id="metro-led" class="w-2.5 h-2.5 rounded-full bg-stone-500"></span>
           <span>⏱️ Metrónomo</span>
         </button>
+
+        <div class="inline-flex items-center th-input border rounded-xl p-0.5 text-[11px] sm:text-xs font-bold shrink-0" title="Ajustar BPM del metrónomo">
+          <button type="button" onclick="setMetronomeBpm((Number(state.song.base.bpm) || 112) - 5)" class="px-1.5 py-1 rounded-lg hover:bg-amber-500/15">-5</button>
+          <button type="button" onclick="setMetronomeBpm((Number(state.song.base.bpm) || 112) - 1)" class="px-1.5 py-1 rounded-lg hover:bg-amber-500/15">-1</button>
+          <input
+            id="header-metro-bpm-input"
+            type="number"
+            min="40"
+            max="240"
+            value="112"
+            onchange="setMetronomeBpm(this.value)"
+            class="w-11 sm:w-12 bg-transparent text-center font-mono-code font-extrabold th-accent focus:outline-none"
+            title="BPM del metrónomo"
+          />
+          <button type="button" onclick="setMetronomeBpm((Number(state.song.base.bpm) || 112) + 1)" class="px-1.5 py-1 rounded-lg hover:bg-amber-500/15">+1</button>
+          <button type="button" onclick="setMetronomeBpm((Number(state.song.base.bpm) || 112) + 5)" class="px-1.5 py-1 rounded-lg hover:bg-amber-500/15">+5</button>
+        </div>
 
         <button type="button" onclick="panicStopAllAudio()" title="Detener todo sonido, reproducción, metrónomo y escala" class="bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl shadow-sm inline-flex items-center gap-1 whitespace-nowrap">
           <span>🔇 Parar</span>
@@ -1863,7 +1883,7 @@
         });
         if (fileId) params.set('fileId', fileId);
 
-        const res = await fetch(`${GAS_WEBAPP_URL}?${params.toString()}`);
+        const res = await fetch(`${GAS_WEBAPP_URL}?${params.toString()}`, { cache: 'no-store' });
         const data = await res.json();
         const remoteId = data?.fileId || data?.id || extractDriveFileId(data?.url || data?.fileUrl || '') || fileId;
         if (remoteId) {
@@ -3414,11 +3434,13 @@
 
       const bigEl = document.getElementById('metro-bpm-big');
       const sliderEl = document.getElementById('metro-bpm-slider');
+      const headerInp = document.getElementById('header-metro-bpm-input');
       const tsEl = document.getElementById('metro-timesig-select');
       const beatsWrap = document.getElementById('metro-beats-display');
 
       if (bigEl) bigEl.textContent = String(bpm);
       if (sliderEl) sliderEl.value = String(bpm);
+      if (headerInp) headerInp.value = String(bpm);
       if (tsEl) tsEl.value = timeSig;
       if (beatsWrap) {
         beatsWrap.innerHTML = Array.from({ length: beats }, (_, i) => {
@@ -3476,6 +3498,8 @@
       if (baseInp) baseInp.value = String(bpm);
       const structInp = document.getElementById('struct-bpm-input');
       if (structInp) structInp.value = String(bpm);
+      const headerInp = document.getElementById('header-metro-bpm-input');
+      if (headerInp) headerInp.value = String(bpm);
       document.getElementById('global-bpm-lbl').textContent = `${bpm} BPM`;
       renderMetronomeControls();
       if (metroTimer) {
@@ -4236,8 +4260,10 @@
       state.song.structure.forEach(s => { s.bpm = next; });
       const baseInp = document.getElementById('base-bpm-input');
       const structInp = document.getElementById('struct-bpm-input');
+      const headerInp = document.getElementById('header-metro-bpm-input');
       if (baseInp) baseInp.value = String(next);
       if (structInp) structInp.value = String(next);
+      if (headerInp) headerInp.value = String(next);
       document.getElementById('global-bpm-lbl').textContent = `${next} BPM`;
       renderStructureList();
       renderMetronomeControls();
@@ -4560,6 +4586,15 @@
 
     function panicStopAllAudio() {
       stopAllPlayback();
+      if (typeof stopSongListAudio === 'function') {
+        stopSongListAudio();
+      }
+      document.querySelectorAll('audio').forEach(a => {
+        try {
+          a.pause();
+          a.currentTime = 0;
+        } catch (e) {}
+      });
       if (metroTimer) {
         clearInterval(metroTimer);
         metroTimer = null;
@@ -5888,33 +5923,61 @@
             bank: state.bank
           })
         });
-        const data = await res.json();
-        if (data && data.status === 'ok') {
-          showGlobalProgress(100, '¡Guardado!');
-          if (notify) showToast('☁️ Canción guardada en Google Drive');
-        } else {
-          if (notify) showToast('⚠️ Guardado local; Drive respondió con error');
+        const data = await res.json().catch(() => ({}));
+        if (data && data.status === 'error') {
+          throw new Error(data.message || 'Error en Google Drive');
         }
+        const badge = document.getElementById('cloud-status-badge');
+        if (badge) {
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Drive Guardado (${state.projects.length})`;
+        }
+        if (notify) showToast('☁️ Guardado en Google Drive');
       } catch (e) {
-        if (notify) showToast('⚠️ Sin conexión a Drive; guardado en local');
+        if (notify) showToast(`⚠️ Guardado en local (sin conexión a Drive)`);
       } finally {
         setButtonBusyState(btnEl, false);
-        setTimeout(hideGlobalProgress, 500);
+        setTimeout(hideGlobalProgress, 400);
       }
     }
+
+    let lastAutoSyncTs = 0;
 
     async function syncProjectsFromCloud(notify = true, btnEl = null) {
       setButtonBusyState(btnEl, true, 'Sincronizando...');
       showGlobalProgress(30, 'Sincronizando con Google Drive...');
       try {
-        const res = await fetch(`${GAS_WEBAPP_URL}?action=getProjects&t=${Date.now()}`);
+        const res = await fetch(`${GAS_WEBAPP_URL}?action=getProjects&t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
         if (data && Array.isArray(data.projects)) {
+          lastAutoSyncTs = Date.now();
           if (state.projects.length && JSON.stringify(state.projects) !== JSON.stringify(data.projects)) {
             createJsonBackupSnapshot('Auto-backup previo a sincronización Drive', true);
           }
           state.projects = data.projects;
           if (Array.isArray(data.bank) && data.bank.length) state.bank = data.bank;
+
+          if (state.song && state.song.id) {
+            const cloudSong = state.projects.find(p => p.id === state.song.id);
+            if (cloudSong) {
+              const cloudUpdated = Number(cloudSong.updatedAt) || 0;
+              const localUpdated = Number(state.song.updatedAt) || 0;
+              const localTakesCount = Array.isArray(state.song.takes) ? state.song.takes.length : 0;
+              const cloudTakesCount = Array.isArray(cloudSong.takes) ? cloudSong.takes.length : 0;
+              if (cloudUpdated > localUpdated || (localTakesCount === 0 && cloudTakesCount > 0)) {
+                state.song = JSON.parse(JSON.stringify(cloudSong));
+                if (!state.song.base) state.song.base = { chordsText: 'D5 - G - A - D5', voicings: {}, durations: {}, style: 'folk', timeSig: '4/4', bpm: 112 };
+                if (!state.song.base.voicings) state.song.base.voicings = {};
+                if (!state.song.base.durations) state.song.base.durations = {};
+                if (!Array.isArray(state.song.structure)) state.song.structure = [];
+                if (!Array.isArray(state.song.notes)) state.song.notes = [];
+                if (!Array.isArray(state.song.versions)) state.song.versions = [];
+                if (!Array.isArray(state.song.takes)) state.song.takes = [];
+                applySongToUI();
+                recordSongHistory(true);
+              }
+            }
+          }
+
           saveLocalState();
           renderSongsModalList();
           renderSongsFoldersPage();
@@ -6539,7 +6602,7 @@
             t: String(Date.now())
           });
           if (fileId) params.set('fileId', fileId);
-          const res = await fetch(`${GAS_WEBAPP_URL}?${params.toString()}`);
+          const res = await fetch(`${GAS_WEBAPP_URL}?${params.toString()}`, { cache: 'no-store' });
           const data = await res.json();
           if (data && data.base64Data) {
             const guessedMime = (data.mimeType && data.mimeType.startsWith('audio/'))
@@ -7828,9 +7891,21 @@
       }
       applySongToUI();
       recordSongHistory(true);
-      renderChordDictionary();
+      switchTab('canciones');
       saveLocalState();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+      }
+      if ('caches' in window) {
+        caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
+      }
       syncProjectsFromCloud(false);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastAutoSyncTs > 30000) {
+        syncProjectsFromCloud(false);
+      }
     });
   </script>
 </body>
