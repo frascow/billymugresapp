@@ -7,6 +7,9 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>La Increíble Herramienta de los Billy Mugre's Cult</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Eater&family=Metal+Mania&family=Nosifer&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -61,6 +64,10 @@
 
     .font-serif-title { font-family: Georgia, Cambria, "Times New Roman", serif; }
     .font-mono-code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .font-monster-creepster { font-family: "Creepster", Georgia, serif; letter-spacing: 0.04em; font-size: 1.24em; line-height: 1.15; }
+    .font-monster-nosifer { font-family: "Nosifer", Georgia, serif; letter-spacing: 0.02em; font-size: 1em; line-height: 1.2; }
+    .font-monster-metal { font-family: "Metal Mania", Georgia, serif; letter-spacing: 0.04em; font-size: 1.38em; line-height: 1.12; }
+    .font-monster-eater { font-family: "Eater", Georgia, serif; letter-spacing: 0.02em; font-size: 1.16em; line-height: 1.18; }
 
     .th-header { background: var(--bg-header); border-color: var(--border-main); }
     .th-nav { background: var(--bg-nav); border-color: var(--border-main); }
@@ -290,10 +297,6 @@
           <span>🔇 Parar</span>
         </button>
 
-        <button type="button" onclick="openSongsModal()" class="th-input border hover:border-amber-500 text-xs sm:text-sm font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap">
-          📂 Canciones (<span id="songs-count-lbl">0</span>)
-        </button>
-
         <button type="button" onclick="printSongSheet()" class="bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs sm:text-sm font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl shadow-sm whitespace-nowrap">
           🖨️ Hoja PDF
         </button>
@@ -393,33 +396,36 @@
 
       <!-- BARRA SUPERIOR DE CANCIÓN -->
       <section class="th-card border rounded-2xl p-3.5 sm:p-5 shadow-md space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b" style="border-color: var(--border-main);">
-          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:flex-1 min-w-0">
+        <div class="space-y-3 pb-3 border-b" style="border-color: var(--border-main);">
+          <div class="w-full">
             <input
               id="song-title-input"
               type="text"
               oninput="onSongTitleChange()"
               placeholder="Título de la canción..."
-              class="font-serif-title text-base sm:text-2xl font-bold th-input border rounded-xl px-3.5 py-2 w-full sm:flex-1 min-w-0 focus:outline-none focus:border-amber-500"
+              class="font-monster-creepster text-2xl sm:text-4xl font-normal th-accent th-input border rounded-xl px-4 py-2.5 w-full focus:outline-none focus:border-amber-500"
             />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <select id="song-folder-select" onchange="onSongFolderChange()" class="th-input border rounded-xl px-3 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold w-full sm:w-auto max-w-full">
               <option value="Setlist Próximo Bolo">🎤 Setlist Próximo Bolo</option>
               <option value="Repertorio Activo">📂 Repertorio Activo</option>
               <option value="Versiones">🎸 Versiones</option>
               <option value="Bocetos / Ideas">💡 Bocetos / Ideas</option>
             </select>
-          </div>
 
-          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-            <span id="lock-badge" class="text-xs font-semibold text-emerald-500 bg-emerald-500/10 border border-emerald-500/30 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl">🔓 Editando</span>
-            <button type="button" id="btn-force-unlock" onclick="forceUnlockCurrentSong()" class="hidden th-input border border-amber-500 th-accent text-xs font-bold px-3 py-2 rounded-xl">🔓 Desbloquear</button>
-            <div class="inline-flex items-center th-input border rounded-xl p-0.5 text-xs font-bold">
-              <button id="btn-undo" type="button" onclick="undoSongChange()" disabled title="Deshacer (Ctrl+Z)" class="px-2.5 py-1.5 rounded-lg hover:bg-amber-500/15 disabled:opacity-35">↶</button>
-              <button id="btn-redo" type="button" onclick="redoSongChange()" disabled title="Rehacer (Ctrl+Y)" class="px-2.5 py-1.5 rounded-lg hover:bg-amber-500/15 disabled:opacity-35">↷</button>
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+              <span id="lock-badge" class="text-xs font-semibold text-emerald-500 bg-emerald-500/10 border border-emerald-500/30 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl">🔓 Editando</span>
+              <button type="button" id="btn-force-unlock" onclick="forceUnlockCurrentSong()" class="hidden th-input border border-amber-500 th-accent text-xs font-bold px-3 py-2 rounded-xl">🔓 Desbloquear</button>
+              <div class="inline-flex items-center th-input border rounded-xl p-0.5 text-xs font-bold">
+                <button id="btn-undo" type="button" onclick="undoSongChange()" disabled title="Deshacer (Ctrl+Z)" class="px-2.5 py-1.5 rounded-lg hover:bg-amber-500/15 disabled:opacity-35">↶</button>
+                <button id="btn-redo" type="button" onclick="redoSongChange()" disabled title="Rehacer (Ctrl+Y)" class="px-2.5 py-1.5 rounded-lg hover:bg-amber-500/15 disabled:opacity-35">↷</button>
+              </div>
+              <button type="button" onclick="openSongVersionsModal()" title="Historial de versiones de esta canción" class="th-input border hover:border-amber-500 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl">📜 Versiones (<span id="song-versions-count-lbl">0</span>)</button>
+              <button type="button" id="btn-save-cloud" onclick="saveCurrentProject(true, true, this)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl shadow-sm">💾 Guardar en Nube</button>
+              <button type="button" onclick="createNewSong()" class="th-input border hover:border-amber-500 text-xs sm:text-sm font-semibold px-3 sm:px-3.5 py-2 rounded-xl">✨ Tema Nuevo</button>
             </div>
-            <button type="button" onclick="openSongVersionsModal()" title="Historial de versiones de esta canción" class="th-input border hover:border-amber-500 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl">📜 Versiones (<span id="song-versions-count-lbl">0</span>)</button>
-            <button type="button" id="btn-save-cloud" onclick="saveCurrentProject(true, true, this)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl shadow-sm">💾 Guardar en Nube</button>
-            <button type="button" onclick="createNewSong()" class="th-input border hover:border-amber-500 text-xs sm:text-sm font-semibold px-3 sm:px-3.5 py-2 rounded-xl">✨ Tema Nuevo</button>
           </div>
         </div>
 
@@ -571,6 +577,7 @@
               <option value="cumbia">💃 Cumbia / Marcha a Contra</option>
               <option value="bluegrass">🔥 Bluegrass Chop</option>
               <option value="strum">🎸 Rasgueo Abierto</option>
+              <option value="wholeStrum">🌊 Golpe Abierto (1 Compás)</option>
               <option value="arpeggio">✨ Arpegio Folk</option>
               <option value="quarterMute">🔇 Seco de Negra</option>
               <option value="quarterPower">⚡ Negras con Fuerza</option>
@@ -694,6 +701,7 @@
                 <option value="cumbia">💃 Cumbia / Marcha a Contra</option>
                 <option value="bluegrass">🔥 Bluegrass Chop</option>
                 <option value="strum">🎸 Rasgueo Abierto</option>
+                <option value="wholeStrum">🌊 Golpe Abierto (1 Compás)</option>
                 <option value="arpeggio">✨ Arpegio Folk</option>
                 <option value="quarterMute">🔇 Seco de Negra</option>
                 <option value="quarterPower">⚡ Negras con Fuerza</option>
@@ -850,6 +858,11 @@
             <button type="button" id="btn-sync-drive-page" onclick="syncProjectsFromCloud(true, this)" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">↻ Sincronizar Drive</button>
             <button type="button" onclick="openJsonBackupsModal()" class="th-input border border-emerald-500/50 hover:border-emerald-500 text-emerald-400 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">🛡️ Copias .JSON (<span id="json-backups-count-lbl">0</span>)</button>
             <button type="button" onclick="exportProjectsJson(true)" class="th-input border hover:border-amber-500 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">⬇ Backup .JSON</button>
+            <label class="th-input border hover:border-amber-500 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1">
+              <span>⬆ .JSON</span>
+              <input type="file" accept=".json,application/json" onchange="importProjectsJson(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="resetCleanCloudJson()" class="th-input border hover:border-rose-500 text-rose-400 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">🧹 Limpiar .JSON</button>
             <button type="button" onclick="openVersionImporterModal('search')" class="th-input border border-amber-500/50 hover:border-amber-500 th-accent font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">📥 Importar Versión</button>
             <button type="button" onclick="createNewSong(); switchTab('componer');" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm">✨ Nueva Canción</button>
           </div>
@@ -1139,31 +1152,6 @@
     </div>
   </div>
 
-  <!-- MODAL 2: REPERTORIO EN GOOGLE DRIVE / .JSON -->
-  <div id="songs-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="th-card border rounded-2xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[88vh] flex flex-col">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style="border-color: var(--border-main);">
-        <div>
-          <h3 class="font-serif-title text-xl font-bold">Repertorio en Google Drive</h3>
-          <p class="text-xs th-muted">Canciones compartidas de Billy Mugre's Cult</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" onclick="openJsonBackupsModal()" class="th-input border border-emerald-500/50 hover:border-emerald-500 text-emerald-400 text-xs font-bold px-3 py-2 rounded-xl">🛡️ Copias Seguridad</button>
-          <button type="button" onclick="exportProjectsJson(true)" class="th-input border hover:border-amber-500 text-xs font-bold px-3 py-2 rounded-xl">⬇ .JSON</button>
-          <label class="th-input border hover:border-amber-500 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
-            ⬆ .JSON
-            <input type="file" accept=".json,application/json" onchange="importProjectsJson(event)" class="hidden" />
-          </label>
-          <button type="button" id="btn-sync-drive-modal" onclick="syncProjectsFromCloud(true, this)" class="th-input border hover:border-amber-500 text-xs font-bold px-3 py-2 rounded-xl">↻ Sincronizar</button>
-          <button type="button" onclick="resetCleanCloudJson()" class="th-input border hover:border-rose-500 text-rose-400 text-xs font-bold px-3 py-2 rounded-xl">🧹 Limpiar .JSON</button>
-          <button type="button" onclick="closeSongsModal()" class="th-input border px-3 py-2 rounded-xl text-xs font-bold">✕</button>
-        </div>
-      </div>
-
-      <div id="songs-modal-list" class="space-y-2.5 overflow-y-auto flex-1 pr-1"></div>
-    </div>
-  </div>
-
   <!-- MODAL 6: CONTROL DE VERSIONES DE LA CANCIÓN -->
   <div id="song-versions-modal" onclick="if (event.target === this) closeSongVersionsModal()" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="th-card border rounded-2xl max-w-xl w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[88vh] flex flex-col">
@@ -1283,6 +1271,7 @@
             <option value="cumbia">Cumbia / Marcha a Contra</option>
             <option value="bluegrass">Bluegrass Chop</option>
             <option value="strum">Rasgueo Abierto</option>
+            <option value="wholeStrum">Golpe Abierto (1 Compás)</option>
             <option value="arpeggio">Arpegio Folk</option>
             <option value="quarterMute">Seco negra</option>
             <option value="quarterPower">Negras fuerza</option>
@@ -1693,6 +1682,7 @@
       cumbia: '1 (Bajo I) • 1y (Contra ↑) • 2 (Contra ↑) • 3 (Bajo V) • 3y (Contra ↑) • 4 (Contra ↑)',
       bluegrass: '1 (Bajo I) • 2 (CHOP seco!) • 3 (Bajo V) • 4 (CHOP seco!)',
       strum: '1 (↓) • 2 (↓) • 2y (↑) • 3y (↑) • 4 (↓) • 4y (↑)',
+      wholeStrum: '1 (Golpe abierto ↓ resonando todo el compás)',
       arpeggio: '1 (Cuerda 1) • 1y (Cuerda 2) • 2 (Cuerda 3) • 2y (Cuerda 4) • 3 (Cuerda 3) • 3y (Cuerda 2)',
       quarterMute: '1 (Mute!) • 2 (Mute!) • 3 (Mute!) • 4 (Mute!)',
       quarterPower: '1 (Fuerte ↓) • 2 (Fuerte ↓) • 3 (Fuerte ↓) • 4 (Fuerte ↓)',
@@ -3222,6 +3212,13 @@
       const baseBeats = timeSig === '3/4' ? 3 : (timeSig === '2/4' ? 2 : (timeSig === '6/8' ? 3 : 4));
       const activeBeats = Math.max(1, Math.round(baseBeats * Math.max(0.25, fraction)));
 
+      if (style === 'wholeStrum') {
+        const barDuration = Math.min(2.35, Math.max(0.95, beatSec * activeBeats * 1.15));
+        playBassRoot(parsedChord, 0, false, 0.28, bus, true);
+        playChordStrum(frets, 0.008, 'down', barDuration, 0.27, false, bus);
+        return;
+      }
+
       if (style === 'waltz') {
         for (let i = 0; i < activeBeats; i++) {
           const b = beatOffset + i;
@@ -4379,30 +4376,16 @@
       saveLocalState();
     }
 
-    function setAllSectionsStyle(newStyle) {
-      if (!newStyle) return;
-      state.song.base.style = newStyle;
-      const baseSel = document.getElementById('base-style-select');
-      if (baseSel) baseSel.value = newStyle;
-      state.song.structure.forEach(s => {
-        if (!s.isBreak) s.style = newStyle;
-      });
-      const masterSel = document.getElementById('struct-all-style-select');
-      if (masterSel) masterSel.value = '';
-      updateStyleDescBanner();
-      renderStructureList();
-      recordSongHistory();
-      saveLocalState();
-      showToast(`🎸 Rasgueo cambiado a "${newStyle}" en toda la canción`);
-    }
-
     function adjustAllSectionsTempo(delta) {
       const cur = Number(state.song.base.bpm) || 112;
       setAllSectionsTempo(cur + delta);
     }
 
-    function adjustGlobalTempo(delta) {
-      adjustAllSectionsTempo(delta);
+    function toggleStructureDiagrams() {
+      state.structShowDiagrams = !state.structShowDiagrams;
+      state.song.structure.forEach(s => { s.showDiagrams = state.structShowDiagrams; });
+      renderStructureList();
+      saveLocalState();
     }
 
     function toggleStructureMetronomeClick() {
@@ -4413,23 +4396,17 @@
       }
     }
 
-    function toggleStructureDiagrams() {
-      state.structShowDiagrams = !state.structShowDiagrams;
-      const btn = document.getElementById('btn-struct-diagrams');
-      if (btn) {
-        btn.innerHTML = `<span>🎸 Esquemas: ${state.structShowDiagrams ? 'Visibles' : 'Compacto'}</span>`;
-      }
+    function setAllSectionsStyle(newStyle) {
+      if (!newStyle) return;
+      state.song.structure.forEach(s => {
+        if (!s.isBreak) s.style = newStyle;
+      });
+      const sel = document.getElementById('struct-all-style-select');
+      if (sel) sel.value = '';
       renderStructureList();
+      recordSongHistory();
       saveLocalState();
-    }
-
-    function toggleSectionDiagrams(secId) {
-      const sec = state.song.structure.find(s => s.id === secId);
-      if (!sec) return;
-      const current = typeof sec.showDiagrams === 'boolean' ? sec.showDiagrams : state.structShowDiagrams;
-      sec.showDiagrams = !current;
-      renderStructureList();
-      saveLocalState();
+      showToast('🎸 Rasgueo aplicado a todas las secciones');
     }
 
     function changeSectionRepeats(secId, delta) {
@@ -4440,6 +4417,35 @@
       renderRecStructureGuide();
       recordSongHistory();
       saveLocalState();
+    }
+
+    function toggleSectionDiagrams(secId) {
+      const sec = state.song.structure.find(s => s.id === secId);
+      if (!sec) return;
+      const cur = typeof sec.showDiagrams === 'boolean' ? sec.showDiagrams : state.structShowDiagrams;
+      sec.showDiagrams = !cur;
+      renderStructureList();
+      saveLocalState();
+    }
+
+    function changeSectionStyle(secId, newStyle) {
+      const sec = state.song.structure.find(s => s.id === secId);
+      if (!sec || !newStyle) return;
+      sec.style = newStyle;
+      renderStructureList();
+      recordSongHistory();
+      saveLocalState();
+
+      const chords = sec.isBreak ? ['NC'] : splitChordsText(sec.chordsText);
+      const firstChordTok = chords.find(c => !/^(NC|N\.C\.|X|SILENCIO)$/i.test(c)) || 'D5';
+      const parsed = parseChordSymbol(firstChordTok) || parseChordSymbol('D5');
+      const vIdx = sec.voicings?.[0] || 0;
+      const bpm = Number(sec.bpm) || Number(state.song.base.bpm) || 112;
+      const ts = sec.timeSig || state.song.base.timeSig || '4/4';
+      ensureAudioReady().then(() => {
+        clearRhythmAudioBuffer();
+        playBarRhythm(parsed, vIdx, newStyle, ts, bpm, 1, 0);
+      });
     }
 
     function duplicateStructureSection(idx) {
@@ -4539,6 +4545,13 @@
         }).join('');
 
         const colorStyle = getSectionColorStyle(sec, colorMap);
+        const styleSelectEl = document.getElementById('base-style-select');
+        const currentStyle = sec.style || 'folk';
+        const styleOptionsHtml = styleSelectEl
+          ? Array.from(styleSelectEl.options).map(opt =>
+              `<option value="${opt.value}" ${opt.value === currentStyle ? 'selected' : ''}>${opt.textContent}</option>`
+            ).join('')
+          : `<option value="${currentStyle}" selected>${currentStyle}</option>`;
 
         return `
           <div id="struct-sec-${sIdx}" class="struct-card border rounded-2xl p-3 sm:p-3.5 space-y-2.5 transition-all" style="${colorStyle}">
@@ -4546,7 +4559,16 @@
               <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                 <span class="text-[11px] font-mono-code font-bold px-2 py-0.5 rounded bg-black/20 th-accent">#${sIdx + 1} ${sec.role.toUpperCase()}</span>
                 <strong class="text-sm break-words">${sec.name}</strong>
-                <span class="text-[11px] font-mono-code th-muted">${sec.timeSig} • ${sec.bpm} BPM • ${sec.style || 'folk'}</span>
+                <span class="text-[11px] font-mono-code th-muted">${sec.timeSig} • ${sec.bpm} BPM</span>
+                ${!sec.isBreak ? `
+                  <select
+                    onchange="changeSectionStyle('${sec.id}', this.value)"
+                    title="Cambiar rasgueo de esta sección (suena una vez al elegir)"
+                    class="th-input border hover:border-amber-500 rounded-lg px-2 py-0.5 text-[11px] font-bold th-accent max-w-[185px]"
+                  >
+                    ${styleOptionsHtml}
+                  </select>
+                ` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-1">
                 <div class="inline-flex items-center th-input border rounded-lg p-0.5 text-[11px] font-bold" title="Repeticiones de esta sección">
@@ -5816,6 +5838,7 @@
     function onSongFolderChange() {
       state.song.folder = document.getElementById('song-folder-select').value;
       state.song.updatedAt = Date.now();
+      applyCreepyMonsterTitleFont(state.song);
       saveLocalState();
     }
 
@@ -5843,6 +5866,39 @@
       showToast('🔓 Canción desbloqueada');
     }
 
+    const MONSTER_TITLE_CLASSES = [
+      'font-monster-creepster',
+      'font-monster-nosifer',
+      'font-monster-metal',
+      'font-monster-eater'
+    ];
+
+    function getMonsterFontClassForSeed(seedStr) {
+      const str = String(seedStr || 'default');
+      let hash = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        hash ^= str.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const idx = (hash >>> 0) % MONSTER_TITLE_CLASSES.length;
+      return MONSTER_TITLE_CLASSES[idx];
+    }
+
+    function applyCreepyMonsterTitleFont(songObj) {
+      const titleInp = document.getElementById('song-title-input');
+      if (!titleInp) return;
+      MONSTER_TITLE_CLASSES.forEach(cls => titleInp.classList.remove(cls));
+      titleInp.classList.remove('font-sans', 'font-extrabold', 'font-normal');
+      const folder = String(songObj?.folder || '').trim().toLowerCase();
+      if (folder === 'versiones') {
+        titleInp.classList.add('font-sans', 'font-extrabold');
+        return;
+      }
+      titleInp.classList.add('font-normal');
+      const seed = (songObj && songObj.id) ? songObj.id : (songObj?.title || String(Date.now()));
+      titleInp.classList.add(getMonsterFontClassForSeed(seed));
+    }
+
     function applySongToUI() {
       syncFolderSelectors();
       if (!Array.isArray(state.song.takes)) state.song.takes = [];
@@ -5860,7 +5916,10 @@
       const bpmInp = document.getElementById('base-bpm-input');
       const structBpmInp = document.getElementById('struct-bpm-input');
 
-      if (titleInp) titleInp.value = state.song.title || '';
+      if (titleInp) {
+        titleInp.value = state.song.title || '';
+        applyCreepyMonsterTitleFont(state.song);
+      }
       if (folderSel) folderSel.value = state.song.folder || 'Setlist Próximo Bolo';
       if (baseInp) baseInp.value = state.song.base.chordsText || '';
       if (styleSel) styleSel.value = state.song.base.style || 'folk';
@@ -6160,32 +6219,15 @@
     }
 
     function openSongsModal() {
-      renderSongsModalList();
-      document.getElementById('songs-modal').classList.remove('hidden');
+      switchTab('canciones');
     }
 
     function closeSongsModal() {
-      document.getElementById('songs-modal').classList.add('hidden');
+      // Vista integrada en #tab-canciones
     }
 
     function renderSongsModalList() {
-      const box = document.getElementById('songs-modal-list');
-      if (!box) return;
-      if (!state.projects.length) {
-        box.innerHTML = `<div class="text-xs th-muted text-center py-6">No hay canciones guardadas aún. Pulsa <strong>💾 Guardar en Nube</strong> para subir la actual.</div>`;
-        return;
-      }
-      box.innerHTML = state.projects.map(p => `
-        <div class="th-subcard border rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
-          <div class="min-w-0 flex-1">
-            <strong class="text-sm block truncate">${p.title || 'Sin título'}</strong>
-            <div class="th-muted truncate">${p.folder || 'Repertorio Activo'} • ${p.base?.chordsText || ''} • ${p.base?.bpm || 112} BPM</div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="loadProjectById('${p.id}')" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3 py-1.5 rounded-lg">Abrir</button>
-          </div>
-        </div>
-      `).join('');
+      // Lista integrada en renderSongsFoldersPage()
     }
 
     function getAllAvailableFolders() {
@@ -6227,11 +6269,50 @@
       showToast(`📁 Carpeta "${name}" creada`);
     }
 
+    async function moveProjectToFolder(projectId, newFolder) {
+      const targetFolder = String(newFolder || '').trim();
+      if (!projectId || !targetFolder) return;
+      const proj = (state.projects || []).find(p => p.id === projectId);
+      if (!proj || (proj.folder || 'Repertorio Activo') === targetFolder) return;
+
+      proj.folder = targetFolder;
+      proj.updatedAt = Date.now();
+
+      if (state.song && state.song.id === projectId) {
+        state.song.folder = targetFolder;
+        state.song.updatedAt = proj.updatedAt;
+        const folderSel = document.getElementById('song-folder-select');
+        if (folderSel) folderSel.value = targetFolder;
+      }
+
+      saveLocalState();
+      renderSongsFoldersPage();
+      showToast(`📁 "${proj.title || 'Canción'}" movida a ${targetFolder}`);
+
+      try {
+        await fetch(GAS_WEBAPP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveProjects',
+            projects: state.projects,
+            bank: state.bank
+          })
+        });
+      } catch (e) {}
+    }
+
     function renderSongsFoldersPage() {
       const container = document.getElementById('songs-folders-container');
       if (!container) return;
       const query = (document.getElementById('songs-page-search')?.value || '').trim().toLowerCase();
       const folders = getAllAvailableFolders();
+      const folderIcons = {
+        'Setlist Próximo Bolo': '🎤 ',
+        'Repertorio Activo': '📂 ',
+        'Versiones': '🎸 ',
+        'Bocetos / Ideas': '💡 '
+      };
 
       const filtered = state.projects.filter(p =>
         !query ||
@@ -6260,11 +6341,19 @@
                     const recDur = latestTake ? (latestTake.duration || '--:--') : '--:--';
                     const structSec = computeStructureDurationSeconds(p);
                     const structDur = structSec > 0 ? formatSecondsToMmSs(structSec) : '--:--';
+                    const currentFolder = p.folder || 'Repertorio Activo';
+                    const isVersionCover = currentFolder.trim().toLowerCase() === 'versiones';
+                    const titleFontCls = isVersionCover
+                      ? 'font-sans font-extrabold text-base sm:text-lg'
+                      : `${getMonsterFontClassForSeed(p.id || p.title)} text-base sm:text-lg font-normal`;
+                    const folderOptionsHtml = folders.map(f =>
+                      `<option value="${f.replace(/"/g, '&quot;')}" ${f === currentFolder ? 'selected' : ''}>${folderIcons[f] || '📁 '}${f}</option>`
+                    ).join('');
                     return `
                     <div class="th-card border rounded-xl p-3 space-y-2 text-xs">
                       <div class="flex items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                          <strong class="text-sm block truncate">${p.title || 'Sin título'}</strong>
+                          <strong class="${titleFontCls} th-accent block truncate">${p.title || 'Sin título'}</strong>
                           <div class="font-mono-code th-accent truncate">${p.base?.chordsText || ''}</div>
                           <div class="th-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span>${(p.structure || []).length} secciones • ${p.base?.bpm || 112} BPM</span>
@@ -6285,8 +6374,19 @@
                             </button>
                           ` : ''}
                           <button type="button" onclick="loadProjectById('${p.id}')" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-3 py-2 rounded-xl">Abrir</button>
+                          <button type="button" onclick="printSongSheet('${p.id}')" title="Exportar canción a PDF" class="th-input border hover:border-amber-500 th-accent font-bold px-2.5 py-2 rounded-xl">🖨️</button>
                           <button type="button" onclick="requestDeleteProject('${p.id}')" title="Borrar canción" class="th-input border hover:border-rose-500 text-rose-400 font-bold px-2.5 py-2 rounded-xl">🗑</button>
                         </div>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 pt-1.5 border-t" style="border-color: var(--border-main);">
+                        <label class="text-[11px] th-muted font-semibold shrink-0">Mover a carpeta:</label>
+                        <select
+                          onchange="moveProjectToFolder('${p.id}', this.value)"
+                          aria-label="Mover canción a otra carpeta"
+                          class="th-input border hover:border-amber-500 rounded-lg px-2 py-1 text-[11px] font-semibold max-w-[210px] truncate"
+                        >
+                          ${folderOptionsHtml}
+                        </select>
                       </div>
                       ${isPendingDel ? `
                         <div class="bg-rose-950/50 border border-rose-500/50 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -7922,74 +8022,295 @@
     // =========================================================================
     // 11. IMPRESIÓN DE HOJA PDF Y ARRANQUE
     // =========================================================================
-    function printSongSheet() {
-      const container = document.getElementById('print-sheet-container');
-      if (!container) return;
+    async function ensureJsPdfLoaded() {
+      if (window.jspdf && window.jspdf.jsPDF) return window.jspdf.jsPDF;
+      return await new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+        s.onload = () => resolve((window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : null);
+        s.onerror = () => resolve(null);
+        document.head.appendChild(s);
+      });
+    }
 
+    async function printSongSheet(projectId = null) {
       if (playbackMode) stopAllPlayback();
 
-      const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const safeSongTitle = esc(state.song.title || 'Canción');
-      const voicingCache = new Map();
+      const targetSong = projectId
+        ? ((state.projects || []).find(p => p.id === projectId) || state.song)
+        : state.song;
+      if (!targetSong) return;
 
-      const sectionsHtml = state.song.structure.map((sec, idx) => {
-        const chords = sec.isBreak ? ['NC'] : splitChordsText(sec.chordsText);
-        const chordChips = chords.map(c => {
-          const p = parseChordSymbol(c);
-          if (!p || p.isSilence) {
-            return `<span style="display:inline-block;border:1px solid #999;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:bold;">NC</span>`;
-          }
-          if (!voicingCache.has(p.display)) {
-            voicingCache.set(p.display, getChordVoicings(p, 1)[0] || []);
-          }
-          const frets = voicingCache.get(p.display);
-          return `<span style="display:inline-flex;flex-direction:column;align-items:center;border:1px solid #bbb;border-radius:5px;padding:2px 6px;margin-right:4px;">
-            <strong style="font-size:13px;">${esc(p.display)}</strong>
-            <span style="font-style:italic;font-size:9px;color:#555;">${esc(chordToLatin(p))}</span>
-            <span style="font-family:monospace;font-size:9px;color:#555;">${esc(frets.join('-'))}</span>
-          </span>`;
-        }).join('');
-
-        return `
-          <div style="border:1px solid #ccc; border-radius:6px; padding:6px 8px; break-inside:avoid;">
-            <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:bold; margin-bottom:4px; border-bottom:1px solid #eee; padding-bottom:2px;">
-              <span>#${idx + 1} [${esc((sec.role || '').toUpperCase())}] ${esc(sec.name)} (x${sec.repeats || 1})</span>
-              <span style="color:#555;">${esc(sec.timeSig)} • ${esc(sec.bpm)} BPM</span>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:2px;">${chordChips}</div>
-            ${sec.lyrics ? `<div style="margin-top:4px; font-size:10px; font-style:italic; color:#333; line-height:1.25;">${esc(sec.lyrics)}</div>` : ''}
-          </div>
-        `;
-      }).join('');
-
-      const prevTitle = document.title;
-      document.title = `${state.song.title || 'Canción'} - Billy Mugres Cult`;
-
-      container.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:baseline; border-bottom:1.5px solid #222; padding-bottom:4px; margin-bottom:8px;">
-          <h1 style="margin:0; font-size:17px;">${safeSongTitle}</h1>
-          <span style="font-size:10px; color:#444;">${esc(INSTRUMENTS[state.inst]?.name || state.inst)} (${esc(state.tuning)}) • ${state.transpose} st • ${state.song.base.bpm} BPM</span>
-        </div>
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
-          ${sectionsHtml || '<p>Sin secciones en la estructura todavía.</p>'}
-        </div>
-      `;
-
-      const cleanupPrint = () => {
-        document.title = prevTitle;
-        container.innerHTML = '';
-      };
-
-      window.addEventListener('afterprint', cleanupPrint, { once: true });
-
-      setTimeout(() => {
-        try {
-          window.print();
-        } catch (e) {
-          cleanupPrint();
-          showToast('⚠️ No se pudo abrir el diálogo de impresión');
+      showGlobalProgress(35, 'Generando hoja PDF...');
+      try {
+        const JsPDFCtor = await ensureJsPdfLoaded();
+        if (!JsPDFCtor) {
+          throw new Error('No se pudo cargar el generador de PDF');
         }
-      }, 60);
+
+        const doc = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const songTitle = String(targetSong.title || 'Canción').trim();
+        const instName = INSTRUMENTS[state.inst]?.name || state.inst;
+        const songBpm = targetSong.base?.bpm || 112;
+        const songTs = targetSong.base?.timeSig || '4/4';
+        const metaLine = `${instName} (${state.tuning})  •  Transposición: ${state.transpose > 0 ? '+' : ''}${state.transpose} st  •  ${songBpm} BPM  •  Compás: ${songTs}`;
+
+        let y = 16;
+        doc.setFont('times', 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(25, 25, 25);
+        doc.text(songTitle, 14, y);
+
+        y += 6;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(90, 90, 90);
+        doc.text(metaLine, 14, y);
+
+        y += 3;
+        doc.setDrawColor(60, 60, 60);
+        doc.setLineWidth(0.5);
+        doc.line(14, y, 196, y);
+        y += 6;
+
+        const sections = Array.isArray(targetSong.structure) ? targetSong.structure : [];
+        const uniqueChords = [];
+        const seenChords = new Set();
+
+        const registerUniqueChord = (token, voicingIdx = 0) => {
+          const p = parseChordSymbol(token);
+          if (!p || p.isSilence) return;
+          const voicings = getChordVoicings(p, 16);
+          const frets = voicings[(voicingIdx || 0) % voicings.length] || voicings[0] || [];
+          const key = `${p.display}::${frets.join('-')}`;
+          if (seenChords.has(key)) return;
+          seenChords.add(key);
+          uniqueChords.push({
+            display: p.display,
+            latin: chordToLatin(p),
+            frets
+          });
+        };
+
+        if (sections.length) {
+          sections.forEach(sec => {
+            if (sec.isBreak) return;
+            splitChordsText(sec.chordsText).forEach((tok, idx) => {
+              registerUniqueChord(tok, sec.voicings?.[idx] || 0);
+            });
+          });
+        } else {
+          splitChordsText(targetSong.base?.chordsText || '').forEach((tok, idx) => {
+            registerUniqueChord(tok, targetSong.base?.voicings?.[idx] || 0);
+          });
+        }
+
+        const drawPdfChordDiagram = (pdf, chordObj, boxX, boxY, boxW, boxH) => {
+          const frets = chordObj.frets || [];
+          const numStrings = Math.max(1, frets.length);
+          const posFrets = frets.filter(f => typeof f === 'number' && f > 0);
+          const maxF = posFrets.length ? Math.max(...posFrets) : 0;
+          const minF = posFrets.length ? Math.min(...posFrets) : 1;
+          const baseFret = maxF <= 4 ? 1 : minF;
+          const numFrets = 4;
+
+          pdf.setDrawColor(210, 204, 195);
+          pdf.setFillColor(252, 250, 247);
+          pdf.roundedRect(boxX, boxY, boxW, boxH, 1.5, 1.5, 'FD');
+
+          pdf.setFont('times', 'bold');
+          pdf.setFontSize(9.5);
+          pdf.setTextColor(160, 85, 10);
+          pdf.text(`${chordObj.display}`, boxX + boxW / 2, boxY + 4.3, { align: 'center' });
+
+          pdf.setFont('helvetica', 'italic');
+          pdf.setFontSize(7);
+          pdf.setTextColor(110, 100, 90);
+          pdf.text(`(${chordObj.latin})`, boxX + boxW / 2, boxY + 7.4, { align: 'center' });
+
+          const gridW = Math.min(boxW - 8, (numStrings - 1) * 2.6);
+          const gridH = 11.5;
+          const startX = boxX + (boxW - gridW) / 2 + (baseFret > 1 ? 1.2 : 0);
+          const startY = boxY + 11.2;
+          const strGap = numStrings > 1 ? gridW / (numStrings - 1) : 0;
+          const fretGap = gridH / numFrets;
+
+          if (baseFret === 1) {
+            pdf.setDrawColor(30, 30, 30);
+            pdf.setLineWidth(0.75);
+            pdf.line(startX, startY, startX + gridW, startY);
+          } else {
+            pdf.setFont('courier', 'bold');
+            pdf.setFontSize(6.5);
+            pdf.setTextColor(160, 85, 10);
+            pdf.text(`${baseFret}fr`, startX - 1.2, startY + fretGap * 0.72, { align: 'right' });
+          }
+
+          pdf.setDrawColor(145, 140, 135);
+          pdf.setLineWidth(0.22);
+          for (let f = 0; f <= numFrets; f++) {
+            const fy = startY + f * fretGap;
+            pdf.line(startX, fy, startX + gridW, fy);
+          }
+
+          for (let s = 0; s < numStrings; s++) {
+            const sx = startX + s * strGap;
+            pdf.setDrawColor(110, 105, 100);
+            pdf.setLineWidth(0.25);
+            pdf.line(sx, startY, sx, startY + gridH);
+
+            const fret = frets[s];
+            if (fret === 0) {
+              pdf.setDrawColor(160, 85, 10);
+              pdf.setLineWidth(0.32);
+              pdf.circle(sx, startY - 1.5, 0.75, 'S');
+            } else if (typeof fret === 'number' && fret > 0) {
+              const relFret = fret - baseFret + 1;
+              if (relFret >= 1 && relFret <= numFrets) {
+                const cy = startY + (relFret - 0.5) * fretGap;
+                pdf.setFillColor(180, 90, 15);
+                pdf.circle(sx, cy, 1.05, 'F');
+              }
+            }
+          }
+
+          pdf.setFont('courier', 'normal');
+          pdf.setFontSize(6.5);
+          pdf.setTextColor(95, 90, 85);
+          pdf.text(`[${frets.join('-')}]`, boxX + boxW / 2, boxY + boxH - 1.3, { align: 'center' });
+        };
+
+        if (uniqueChords.length) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(90, 85, 80);
+          doc.text('POSTURAS DE ACORDES DE LA CANCIÓN', 14, y);
+          y += 2.5;
+
+          const cols = 6;
+          const gapX = 2.4;
+          const gapY = 2.5;
+          const boxW = (182 - gapX * (cols - 1)) / cols;
+          const boxH = 26.5;
+
+          uniqueChords.forEach((ch, idx) => {
+            const col = idx % cols;
+            if (col === 0 && y + boxH > 282) {
+              doc.addPage();
+              y = 16;
+            }
+            const boxX = 14 + col * (boxW + gapX);
+            drawPdfChordDiagram(doc, ch, boxX, y, boxW, boxH);
+            if (col === cols - 1 || idx === uniqueChords.length - 1) {
+              y += boxH + gapY;
+            }
+          });
+
+          y += 2.5;
+          doc.setDrawColor(200, 195, 188);
+          doc.setLineWidth(0.35);
+          doc.line(14, y, 196, y);
+          y += 5;
+        }
+
+        if (!sections.length) {
+          doc.setFont('helvetica', 'italic');
+          doc.setFontSize(11);
+          doc.setTextColor(80, 80, 80);
+          doc.text('Sin secciones en la estructura todavía.', 14, y);
+        } else {
+          sections.forEach((sec, idx) => {
+            const chords = sec.isBreak ? ['NC'] : splitChordsText(sec.chordsText);
+            const chordParts = chords.map(c => {
+              const p = parseChordSymbol(c);
+              if (!p || p.isSilence) return 'NC';
+              return `${p.display} (${chordToLatin(p)})`;
+            });
+
+            const chordsLine = chordParts.join('   •   ');
+            const wrappedChords = doc.splitTextToSize(chordsLine, 174);
+            const wrappedLyrics = sec.lyrics ? doc.splitTextToSize(String(sec.lyrics), 174) : [];
+            const boxHeight = 12 + wrappedChords.length * 4.8 + (wrappedLyrics.length ? wrappedLyrics.length * 4.4 + 3 : 0);
+
+            if (y + boxHeight > 282) {
+              doc.addPage();
+              y = 16;
+            }
+
+            doc.setDrawColor(190, 190, 190);
+            doc.setFillColor(250, 248, 245);
+            doc.roundedRect(14, y, 182, boxHeight, 2, 2, 'FD');
+
+            let innerY = y + 5.5;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10.5);
+            doc.setTextColor(30, 30, 30);
+            doc.text(`#${idx + 1} [${(sec.role || '').toUpperCase()}] ${sec.name} (x${sec.repeats || 1})`, 18, innerY);
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.setTextColor(100, 100, 100);
+            doc.text(`${sec.timeSig || songTs} • ${sec.bpm || songBpm} BPM`, 192, innerY, { align: 'right' });
+
+            innerY += 5.5;
+            doc.setFont('courier', 'bold');
+            doc.setFontSize(10);
+            doc.setTextColor(160, 85, 10);
+            doc.text(wrappedChords, 18, innerY);
+            innerY += wrappedChords.length * 4.8;
+
+            if (wrappedLyrics.length) {
+              innerY += 1.5;
+              doc.setFont('times', 'italic');
+              doc.setFontSize(9.5);
+              doc.setTextColor(65, 65, 65);
+              doc.text(wrappedLyrics, 18, innerY);
+            }
+
+            y += boxHeight + 4;
+          });
+        }
+
+        const safeFileName = `${songTitle.replace(/[\\/:*?"<>|]+/g, '_') || 'Cancion'}_Billy_Mugres_Cult.pdf`;
+        const pdfBlob = doc.output('blob');
+        const blobUrl = URL.createObjectURL(pdfBlob);
+
+        if (window.showSaveFilePicker) {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: safeFileName,
+              types: [{
+                description: 'Documento PDF',
+                accept: { 'application/pdf': ['.pdf'] }
+              }]
+            });
+            const writable = await handle.createWritable();
+            await writable.write(pdfBlob);
+            await writable.close();
+          } catch (pickerErr) {
+            if (pickerErr && pickerErr.name === 'AbortError') {
+              URL.revokeObjectURL(blobUrl);
+              return;
+            }
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = safeFileName;
+            a.click();
+          }
+        } else {
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = safeFileName;
+          a.click();
+        }
+
+        window.open(blobUrl, '_blank', 'noopener');
+        showToast('📄 PDF guardado y abierto en nueva pestaña');
+      } catch (e) {
+        showToast(`⚠️ ${e.message || 'No se pudo generar el PDF'}`);
+      } finally {
+        hideGlobalProgress();
+      }
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
