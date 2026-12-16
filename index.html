@@ -1544,6 +1544,34 @@
             <button type="button" onclick="openUserModal()" class="inline-flex items-center gap-1 font-bold th-accent hover:underline whitespace-nowrap">
               👤 <span id="active-user-lbl">Sin perfil</span>
             </button>
+            <a
+              id="btn-download-android"
+              href="https://github.com/frascow/billymugresapp/releases/latest/download/BillyMugresCult.apk"
+              target="_blank"
+              rel="noopener"
+              onclick="onDownloadAppClick('android')"
+              title="Descargar e instalar la app de Android (.apk)"
+              class="inline-flex items-center gap-1 font-bold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 px-2 py-0.5 rounded-full whitespace-nowrap transition-colors"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M17.523 15.341a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm-11.046 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.022 3.503C15.61 8.25 13.86 7.86 12 7.86s-3.61.39-5.137 1.089L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.187.343 14.658 0 18.76h24c-.343-4.102-2.688-7.573-6.118-9.439z"/>
+              </svg>
+              <span>App Android</span>
+            </a>
+            <a
+              id="btn-download-windows"
+              href="https://github.com/frascow/billymugresapp/releases/latest/download/BillyMugresCult-Portable.exe"
+              target="_blank"
+              rel="noopener"
+              onclick="onDownloadAppClick('windows')"
+              title="Descargar la versión portable para Windows 11 (.exe sin instalación)"
+              class="inline-flex items-center gap-1 font-bold text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/35 px-2 py-0.5 rounded-full whitespace-nowrap transition-colors"
+            >
+              <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M2 3.5L10.5 2.3V11.3H2V3.5ZM11.7 2.1L22 0.7V11.3H11.7V2.1ZM2 12.6H10.5V21.7L2 20.5V12.6ZM11.7 12.6H22V23.3L11.7 21.9V12.6Z"/>
+              </svg>
+              <span>Windows Portable</span>
+            </a>
           </div>
         </div>
       </div>
@@ -10597,7 +10625,25 @@
       }
     }
 
+    function onDownloadAppClick(platform) {
+      if (platform === 'android') {
+        showToast('⬇️ Descargando APK de Android: ábrelo al terminar y permite "Instalar apps desconocidas" si Android lo pide');
+      } else if (platform === 'windows') {
+        showToast('⬇️ Descargando Windows Portable (.exe): haz doble clic al terminar, no requiere instalación');
+      }
+    }
+
+    function updateAppDownloadButtonsVisibility() {
+      const isNativeAndroid = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+      const isElectronDesktop = /Electron/i.test(navigator.userAgent || '') || location.protocol === 'file:';
+      const androidBtn = document.getElementById('btn-download-android');
+      const winBtn = document.getElementById('btn-download-windows');
+      if (androidBtn) androidBtn.classList.toggle('hidden', isNativeAndroid);
+      if (winBtn) winBtn.classList.toggle('hidden', isElectronDesktop);
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
+      updateAppDownloadButtonsVisibility();
       loadLocalState();
       document.getElementById('inst-select').value = state.inst;
       populateTuningsSelect();
