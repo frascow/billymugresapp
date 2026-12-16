@@ -1968,6 +1968,10 @@
               <option value="western">🌵 Western Cavalcade</option>
               <option value="funkchop">⚡ Funk Chop Sincopado</option>
               <option value="marche">🥁 Marcha Redoble</option>
+              <option value="surf">🏄 Surf Reverb (Twang)</option>
+              <option value="surfTremolo">🌊 Surf Tremolo (Rápido)</option>
+              <option value="rock">🤘 Rock Clásico (Crunch)</option>
+              <option value="rockPunk">⚡ Rock Power (8ªs)</option>
             </select>
             <select id="base-timesig-select" onchange="onBaseConfigChange(false)" class="sm:col-span-1 th-input border rounded-xl px-2 py-2.5 text-sm font-bold text-center">
               <option value="4/4">4/4</option>
@@ -2092,6 +2096,10 @@
                 <option value="western">🌵 Western Cavalcade</option>
                 <option value="funkchop">⚡ Funk Chop Sincopado</option>
                 <option value="marche">🥁 Marcha Redoble</option>
+                <option value="surf">🏄 Surf Reverb (Twang)</option>
+                <option value="surfTremolo">🌊 Surf Tremolo (Rápido)</option>
+                <option value="rock">🤘 Rock Clásico (Crunch)</option>
+                <option value="rockPunk">⚡ Rock Power (8ªs)</option>
               </select>
               <button type="button" id="btn-export-struct-mp3" onclick="exportStructureToMp3()" class="th-input border border-emerald-500/50 hover:border-emerald-500 text-emerald-400 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm">🎵 Exportar MP3</button>
               <button type="button" onclick="openVersionImporterModal('search')" class="th-input border border-amber-500/50 hover:border-amber-500 th-accent font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm">📥 Importar Versión</button>
@@ -2685,6 +2693,10 @@
             <option value="western">Western Cavalcade</option>
             <option value="funkchop">Funk Chop Sincopado</option>
             <option value="marche">Marcha Redoble</option>
+            <option value="surf">Surf Reverb (Twang)</option>
+            <option value="surfTremolo">Surf Tremolo (Rápido)</option>
+            <option value="rock">Rock Clásico (Crunch)</option>
+            <option value="rockPunk">Rock Power (8ªs)</option>
           </select>
         </div>
       </div>
@@ -3095,7 +3107,11 @@
       tarantella: '1-2-3 (↓↓↑ rápido) • 4-5-6 (↓↓↑ rápido)',
       western: '1 (Bajo I) • 1e-1a (↓↓ Galope) • 2 (Chop!) • 3 (Bajo V) • 3e-3a (↓↓ Galope) • 4 (Chop!)',
       funkchop: '1 (Bajo seco) • 1e (Mute) • 1y (↑) • 2 (Chop!) • 2a (↑) • 3y (↑) • 4 (Chop!) • 4e (Mute)',
-      marche: '1 (Bajo I) • 2 (Redoble ↓↓) • 3 (Bajo V) • 4 (Redoble ↓↓)'
+      marche: '1 (Bajo I) • 2 (Redoble ↓↓) • 3 (Bajo V) • 4 (Redoble ↓↓)',
+      surf: '1 (Bajo Twang) • 1y (↑) • 2 (↓ Reverb) • 2y (↑) • 3 (Bajo V) • 3y (↑) • 4 (↓ Reverb) • 4y (↑)',
+      surfTremolo: '1-e-y-a (↓↓↓↓ Tremolo Reverb) • 2-e-y-a (↓↓↓↓) • 3-e-y-a (↓↓↓↓) • 4-e-y-a (↓↓↓↓)',
+      rock: '1 (↓ Fuerte) • 1y (Mute) • 2 (↓ Acento!) • 2y (↑) • 3 (↓ Fuerte) • 3y (↑) • 4 (↓ Acento!) • 4y (↑)',
+      rockPunk: '1 (↓↓ Crunch) • 2 (↓↓ Acento!) • 3 (↓↓ Crunch) • 4 (↓↓ Acento!)'
     };
 
     const SECTION_PALETTE = [
@@ -4494,7 +4510,7 @@
         src.connect(bodyFilter);
         bodyFilter.connect(gainNode);
         gainNode.connect(out);
-        if (destNode && destNode === rhythmBus) {
+        if (destNode && rhythmBus && (destNode === rhythmBus || destNode === rhythmBus._surfIn || destNode === rhythmBus._rockIn)) {
           activeRhythmSources.push(src);
           src.onended = () => {
             const idx = activeRhythmSources.indexOf(src);
@@ -4542,8 +4558,8 @@
       if (!frets || !frets.length) return;
       const openMidis = getOpenStringsMidi();
       let indices = frets.map((_, i) => i).filter(i => typeof frets[i] === 'number' && frets[i] >= 0);
-      if (trebleOnly && indices.length > 2) {
-        indices = indices.slice(-Math.min(3, indices.length));
+      if (trebleOnly && indices.length > 4) {
+        indices = indices.slice(-4);
       }
       const order = direction === 'up' ? [...indices].reverse() : indices;
       const stepGap = direction === 'up' ? 0.011 : 0.015;
@@ -4557,8 +4573,33 @@
       });
     }
 
-    function playBassRoot(parsedChord, delaySec = 0, useFifth = false, gainVal = 0.34, destNode = null, skipOctave = false) {
+    function getVoicedBassMidis(parsedChord, frets) {
+      if (!Array.isArray(frets) || !frets.length) return null;
+      const openMidis = getOpenStringsMidi();
+      const midis = [];
+      for (let i = 0; i < frets.length && i < openMidis.length; i++) {
+        const f = frets[i];
+        if (typeof f === 'number' && f >= 0) midis.push(openMidis[i] + f);
+      }
+      if (!midis.length) return null;
+      const sorted = [...new Set(midis)].sort((a, b) => a - b);
+      const primary = sorted[0];
+      const rootPc = parsedChord ? parsedChord.rootPc : -1;
+      const fifthPc = rootPc >= 0 ? (rootPc + 7) % 12 : -1;
+      const altFifth = sorted.find(m => m !== primary && (m % 12) === fifthPc)
+        || sorted.find(m => m > primary)
+        || (primary + 7);
+      return { primary, alt: altFifth };
+    }
+
+    function playBassRoot(parsedChord, delaySec = 0, useFifth = false, gainVal = 0.34, destNode = null, skipOctave = false, frets = null) {
       if (!parsedChord || parsedChord.isSilence) return;
+      const voiced = getVoicedBassMidis(parsedChord, frets);
+      if (voiced) {
+        const targetMidi = useFifth ? voiced.alt : voiced.primary;
+        playPluckNote(targetMidi, delaySec, 0.58, gainVal * 0.92, destNode);
+        return;
+      }
       const oct = state.inst === 'bass' ? '2' : '3';
       const rootMidi = noteToMidi(parsedChord.root + oct);
       const targetMidi = useFifth ? rootMidi + 7 : rootMidi;
@@ -4566,6 +4607,97 @@
       if (!skipOctave && (state.inst === 'banjolele' || state.inst === 'ukulele' || state.inst === 'mandolin')) {
         playPluckNote(targetMidi + 12, delaySec + 0.005, 0.45, gainVal * 0.45, destNode);
       }
+    }
+
+    function getSurfBusNode(bus) {
+      if (!bus) return null;
+      if (bus._surfIn) return bus._surfIn;
+      const ctx = getAudioCtx();
+      if (!ctx) return bus;
+      const input = ctx.createGain();
+      const dry = ctx.createGain();
+      dry.gain.value = 0.86;
+      const twang = ctx.createBiquadFilter();
+      twang.type = 'peaking';
+      twang.frequency.value = 2400;
+      twang.Q.value = 1.2;
+      twang.gain.value = 4.5;
+
+      // Spring-reverb style multi-tap slapback & splash
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 620;
+      const springTone = ctx.createBiquadFilter();
+      springTone.type = 'bandpass';
+      springTone.frequency.value = 2150;
+      springTone.Q.value = 0.85;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.44;
+
+      const taps = [
+        { time: 0.033, fb: 0.34 },
+        { time: 0.067, fb: 0.38 },
+        { time: 0.112, fb: 0.30 }
+      ];
+      input.connect(twang);
+      twang.connect(dry);
+      dry.connect(bus);
+      twang.connect(hp);
+      taps.forEach(tap => {
+        const d = ctx.createDelay(0.25);
+        d.delayTime.value = tap.time;
+        const fb = ctx.createGain();
+        fb.gain.value = tap.fb;
+        hp.connect(d);
+        d.connect(fb);
+        fb.connect(d);
+        d.connect(springTone);
+      });
+      springTone.connect(wet);
+      wet.connect(bus);
+
+      bus._surfIn = input;
+      return input;
+    }
+
+    function getRockBusNode(bus) {
+      if (!bus) return null;
+      if (bus._rockIn) return bus._rockIn;
+      const ctx = getAudioCtx();
+      if (!ctx) return bus;
+      const input = ctx.createGain();
+      input.gain.value = 1.45;
+      const shaper = ctx.createWaveShaper();
+      const samples = 512;
+      const curve = new Float32Array(samples);
+      for (let i = 0; i < samples; i++) {
+        const x = (i * 2) / samples - 1;
+        curve[i] = Math.tanh(3.6 * x);
+      }
+      shaper.curve = curve;
+      shaper.oversample = '2x';
+
+      const midBoost = ctx.createBiquadFilter();
+      midBoost.type = 'peaking';
+      midBoost.frequency.value = 920;
+      midBoost.Q.value = 1.1;
+      midBoost.gain.value = 4.0;
+
+      const cabLp = ctx.createBiquadFilter();
+      cabLp.type = 'lowpass';
+      cabLp.frequency.value = 3400;
+
+      const outGain = ctx.createGain();
+      outGain.gain.value = 0.72;
+
+      input.connect(shaper);
+      shaper.connect(midBoost);
+      midBoost.connect(cabLp);
+      cabLp.connect(outGain);
+      outGain.connect(bus);
+
+      bus._rockIn = input;
+      return input;
     }
 
     function playClickSound(accent = false, delaySec = 0) {
@@ -4625,8 +4757,8 @@
 
       if (style === 'wholeStrum') {
         const barDuration = Math.min(2.35, Math.max(0.95, beatSec * activeBeats * 1.15));
-        playBassRoot(parsedChord, 0, false, 0.28, bus, true);
-        playChordStrum(frets, 0.008, 'down', barDuration, 0.27, false, bus);
+        playBassRoot(parsedChord, 0, false, 0.26, bus, true, frets);
+        playChordStrum(frets, 0.008, 'down', barDuration, 0.28, false, bus);
         return;
       }
 
@@ -4634,8 +4766,8 @@
         for (let i = 0; i < activeBeats; i++) {
           const b = beatOffset + i;
           const t = i * beatSec;
-          if (b % 3 === 0) playBassRoot(parsedChord, t, false, 0.36, bus);
-          else playChordStrum(frets, t, b % 3 === 1 ? 'down' : 'up', beatSec * 0.72, 0.18, true, bus);
+          if (b % 3 === 0) playBassRoot(parsedChord, t, false, 0.32, bus, false, frets);
+          else playChordStrum(frets, t, b % 3 === 1 ? 'down' : 'up', beatSec * 0.72, 0.22, true, bus);
         }
         return;
       }
@@ -4667,25 +4799,25 @@
         switch (style) {
           case 'folk':
             if (isShortAttack) {
-              playBassRoot(parsedChord, t, false, 0.24, bus, true);
+              playBassRoot(parsedChord, t, false, 0.24, bus, true, frets);
               playChordStrum(frets, t, 'down', beatSec * 0.85, 0.28, false, bus);
             } else if (isEvenBeat) {
-              playBassRoot(parsedChord, t, useFifth, 0.35, bus);
-              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.20, false, bus);
+              playBassRoot(parsedChord, t, useFifth, 0.30, bus, false, frets);
+              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.23, false, bus);
             } else {
-              playChordStrum(frets, t, 'down', beatSec * 0.72, 0.24, false, bus);
+              playChordStrum(frets, t, 'down', beatSec * 0.72, 0.26, false, bus);
             }
             break;
 
           case 'bumditty':
             if (isShortAttack) {
-              playBassRoot(parsedChord, t, false, 0.23, bus, true);
+              playBassRoot(parsedChord, t, false, 0.23, bus, true, frets);
               playChordStrum(frets, t, 'down', beatSec * 0.85, 0.28, false, bus);
             } else if (isEvenBeat) {
-              playBassRoot(parsedChord, t, useFifth, 0.34, bus);
-              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.20, false, bus);
+              playBassRoot(parsedChord, t, useFifth, 0.30, bus, false, frets);
+              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.23, false, bus);
             } else {
-              playChordStrum(frets, t, 'down', half * 0.95, 0.24, false, bus);
+              playChordStrum(frets, t, 'down', half * 0.95, 0.25, false, bus);
               const droneMidi = openMidis[0] + (frets[0] || 0);
               playPluckNote(droneMidi, t + half, half * 0.9, 0.22, bus);
             }
@@ -4699,61 +4831,61 @@
 
           case 'country':
             if (isShortAttack) {
-              playBassRoot(parsedChord, t, false, 0.24, bus, true);
+              playBassRoot(parsedChord, t, false, 0.24, bus, true, frets);
               playChordStrum(frets, t, 'down', half * 0.95, 0.27, false, bus);
               playChordStrum(frets, t + half, 'up', half * 0.85, 0.18, true, bus);
             } else if (isEvenBeat) {
-              playBassRoot(parsedChord, t, useFifth, 0.35, bus);
-              if (i === 0) playChordStrum(frets, t + 0.005, 'down', half * 0.9, 0.19, false, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.85, 0.16, true, bus);
+              playBassRoot(parsedChord, t, useFifth, 0.30, bus, false, frets);
+              if (i === 0) playChordStrum(frets, t + 0.005, 'down', half * 0.9, 0.21, false, bus);
+              playChordStrum(frets, t + half, 'up', half * 0.85, 0.18, true, bus);
             } else {
-              playPercussiveMute(t, 0.25, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.85, 0.17, true, bus);
+              playPercussiveMute(t, 0.22, bus);
+              playChordStrum(frets, t + half, 'up', half * 0.85, 0.20, true, bus);
             }
             break;
 
           case 'swing':
             if (isShortAttack) {
-              playBassRoot(parsedChord, t, false, 0.24, bus, true);
+              playBassRoot(parsedChord, t, false, 0.24, bus, true, frets);
               playChordStrum(frets, t, 'down', beatSec * 0.82, 0.27, false, bus);
             } else if (isEvenBeat) {
-              playBassRoot(parsedChord, t, useFifth, 0.35, bus);
-              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.19, false, bus);
+              playBassRoot(parsedChord, t, useFifth, 0.30, bus, false, frets);
+              if (i === 0) playChordStrum(frets, t + 0.005, 'down', beatSec * 0.72, 0.21, false, bus);
             } else {
-              playChordStrum(frets, t, 'down', beatSec * 0.62, 0.22, false, bus);
-              playChordStrum(frets, t + beatSec * 0.66, 'up', beatSec * 0.32, 0.17, true, bus);
+              playChordStrum(frets, t, 'down', beatSec * 0.62, 0.24, false, bus);
+              playChordStrum(frets, t + beatSec * 0.66, 'up', beatSec * 0.32, 0.18, true, bus);
             }
             break;
 
           case 'foxtrot':
-            if (b === 0) playBassRoot(parsedChord, t, false, 0.36, bus);
-            else if (isLastBeat) playChordStrum(frets, t, 'up', beatSec * 0.88, 0.19, true, bus);
-            else playChordStrum(frets, t, 'down', beatSec * 0.88, 0.23, false, bus);
+            if (b === 0) playBassRoot(parsedChord, t, false, 0.32, bus, false, frets);
+            else if (isLastBeat) playChordStrum(frets, t, 'up', beatSec * 0.88, 0.20, true, bus);
+            else playChordStrum(frets, t, 'down', beatSec * 0.88, 0.24, false, bus);
             break;
 
           case 'circus':
-            playBassRoot(parsedChord, t, !isEvenBeat, 0.38, bus);
-            playChordStrum(frets, t + half, 'up', half * 0.62, 0.23, true, bus);
+            playBassRoot(parsedChord, t, !isEvenBeat, 0.32, bus, false, frets);
+            playChordStrum(frets, t + half, 'up', half * 0.62, 0.25, true, bus);
             break;
 
           case 'gypsy':
             if (isEvenBeat) {
-              playChordStrum(frets, t, 'down', beatSec * 0.32, 0.20, false, bus);
+              playChordStrum(frets, t, 'down', beatSec * 0.32, 0.22, false, bus);
             } else {
-              playPercussiveMute(t, 0.28, bus);
-              playChordStrum(frets, t, 'down', beatSec * 0.16, 0.16, true, bus);
+              playPercussiveMute(t, 0.26, bus);
+              playChordStrum(frets, t, 'down', beatSec * 0.16, 0.18, true, bus);
             }
             break;
 
           case 'ragtime':
-            playBassRoot(parsedChord, t, !isEvenBeat, 0.35, bus);
+            playBassRoot(parsedChord, t, !isEvenBeat, 0.30, bus, false, frets);
             if (isLastBeat) playPercussiveMute(t + half, 0.24, bus);
-            else playChordStrum(frets, t + half, 'up', half * 0.65, 0.19, true, bus);
+            else playChordStrum(frets, t + half, 'up', half * 0.65, 0.22, true, bus);
             break;
 
           case 'polka':
-            playBassRoot(parsedChord, t, !isEvenBeat, 0.37, bus);
-            playChordStrum(frets, t + half, 'up', half * 0.52, 0.21, true, bus);
+            playBassRoot(parsedChord, t, !isEvenBeat, 0.32, bus, false, frets);
+            playChordStrum(frets, t + half, 'up', half * 0.52, 0.24, true, bus);
             break;
 
           case 'offbeat':
@@ -4762,30 +4894,34 @@
 
           case 'reggae':
             if (isEvenBeat) {
-              playBassRoot(parsedChord, t, false, 0.38, bus);
+              playBassRoot(parsedChord, t, false, 0.32, bus, false, frets);
             } else {
-              playChordStrum(frets, t + half, 'up', quarter * 0.85, 0.23, true, bus);
-              playChordStrum(frets, t + half + quarter, 'up', quarter * 0.85, 0.19, true, bus);
+              playChordStrum(frets, t + half, 'up', quarter * 0.85, 0.24, true, bus);
+              playChordStrum(frets, t + half + quarter, 'up', quarter * 0.85, 0.20, true, bus);
             }
             break;
 
           case 'punkfolk':
-            playBassRoot(parsedChord, t, !isEvenBeat, 0.36, bus);
-            playChordStrum(frets, t + half, 'up', half * 0.9, 0.26, false, bus);
+            playBassRoot(parsedChord, t, !isEvenBeat, 0.32, bus, false, frets);
+            playChordStrum(frets, t + half, 'up', half * 0.9, 0.27, false, bus);
             break;
 
           case 'cumbia':
             if (isEvenBeat) {
-              playBassRoot(parsedChord, t, useFifth, 0.36, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.65, 0.19, true, bus);
+              playBassRoot(parsedChord, t, useFifth, 0.30, bus, false, frets);
+              playChordStrum(frets, t + half, 'up', half * 0.65, 0.21, true, bus);
             } else {
-              playChordStrum(frets, t, 'up', half * 0.65, 0.21, true, bus);
+              playChordStrum(frets, t, 'up', half * 0.65, 0.23, true, bus);
             }
             break;
 
           case 'bluegrass':
-            if (isEvenBeat) playBassRoot(parsedChord, t, useFifth, 0.36, bus);
-            else playPercussiveMute(t, 0.30, bus);
+            if (isEvenBeat) {
+              playBassRoot(parsedChord, t, useFifth, 0.30, bus, false, frets);
+            } else {
+              playChordStrum(frets, t, 'down', beatSec * 0.18, 0.24, false, bus);
+              playPercussiveMute(t, 0.20, bus);
+            }
             break;
 
           case 'strum':
@@ -4820,23 +4956,23 @@
 
           case 'balkan':
             if (b === 0) {
-              playBassRoot(parsedChord, t, false, 0.38, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.7, 0.21, true, bus);
+              playBassRoot(parsedChord, t, false, 0.32, bus, false, frets);
+              playChordStrum(frets, t + half, 'up', half * 0.7, 0.22, true, bus);
             } else if (b === 1) {
-              playPercussiveMute(t, 0.30, bus);
+              playPercussiveMute(t, 0.28, bus);
             } else {
-              playBassRoot(parsedChord, t, true, 0.35, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.72, 0.22, true, bus);
+              playBassRoot(parsedChord, t, true, 0.30, bus, false, frets);
+              playChordStrum(frets, t + half, 'up', half * 0.72, 0.23, true, bus);
             }
             break;
 
           case 'rumba':
             if (b === 0) {
-              playBassRoot(parsedChord, t, false, 0.36, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.85, 0.20, true, bus);
+              playBassRoot(parsedChord, t, false, 0.30, bus, false, frets);
+              playChordStrum(frets, t + half, 'up', half * 0.85, 0.22, true, bus);
             } else if (b === 1 || isLastBeat) {
-              playPercussiveMute(t, 0.30, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.85, 0.21, true, bus);
+              playPercussiveMute(t, 0.28, bus);
+              playChordStrum(frets, t + half, 'up', half * 0.85, 0.22, true, bus);
             } else {
               playChordStrum(frets, t, 'up', half * 0.9, 0.22, false, bus);
               playChordStrum(frets, t + half, 'down', half * 0.9, 0.23, false, bus);
@@ -4845,39 +4981,39 @@
 
           case 'boogie': {
             const swingOff = beatSec * 0.66;
-            const oct = state.inst === 'bass' ? '2' : '3';
-            const rMidi = noteToMidi(parsedChord.root + oct);
+            const voiced = getVoicedBassMidis(parsedChord, frets);
+            const rMidi = voiced ? voiced.primary : noteToMidi(parsedChord.root + (state.inst === 'bass' ? '2' : '3'));
             const walkMidi = b === 0 ? rMidi : (b === 1 ? rMidi + 4 : (b === 2 ? rMidi + 7 : rMidi + 9));
-            playPluckNote(walkMidi, t, beatSec * 0.62, 0.34, bus);
+            playPluckNote(walkMidi, t, beatSec * 0.62, 0.30, bus);
             if (!isEvenBeat) {
-              playPercussiveMute(t, 0.24, bus);
+              playPercussiveMute(t, 0.22, bus);
             }
-            playChordStrum(frets, t + swingOff, 'up', beatSec * 0.32, 0.19, true, bus);
+            playChordStrum(frets, t + swingOff, 'up', beatSec * 0.32, 0.21, true, bus);
             break;
           }
 
           case 'secondline':
             if (b === 0) {
-              playBassRoot(parsedChord, t, false, 0.38, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.8, 0.20, true, bus);
+              playBassRoot(parsedChord, t, false, 0.32, bus, false, frets);
+              playChordStrum(frets, t + half, 'up', half * 0.8, 0.22, true, bus);
             } else if (b === 1) {
-              playChordStrum(frets, t, 'down', beatSec * 0.65, 0.23, false, bus);
-              playChordStrum(frets, t + beatSec * 0.66, 'up', beatSec * 0.32, 0.19, true, bus);
+              playChordStrum(frets, t, 'down', beatSec * 0.65, 0.24, false, bus);
+              playChordStrum(frets, t + beatSec * 0.66, 'up', beatSec * 0.32, 0.20, true, bus);
             } else if (b === 2 && baseBeats > 3) {
               playChordStrum(frets, t + half, 'up', half * 0.85, 0.24, false, bus);
             } else {
-              playPercussiveMute(t, 0.31, bus);
+              playPercussiveMute(t, 0.28, bus);
             }
             break;
 
           case 'calypso':
             if (b === 0) {
-              playBassRoot(parsedChord, t, false, 0.36, bus);
+              playBassRoot(parsedChord, t, false, 0.30, bus, false, frets);
             } else if (b === 2 && baseBeats > 3) {
-              playChordStrum(frets, t + half, 'up', half * 0.9, 0.22, true, bus);
+              playChordStrum(frets, t + half, 'up', half * 0.9, 0.23, true, bus);
             } else {
-              playChordStrum(frets, t, 'down', half * 0.9, 0.23, false, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.9, 0.20, true, bus);
+              playChordStrum(frets, t, 'down', half * 0.9, 0.24, false, bus);
+              playChordStrum(frets, t + half, 'up', half * 0.9, 0.21, true, bus);
             }
             break;
 
@@ -4891,40 +5027,88 @@
 
           case 'western':
             if (isEvenBeat) {
-              playBassRoot(parsedChord, t, useFifth, 0.36, bus);
-              playChordStrum(frets, t + half, 'down', quarter * 0.9, 0.18, true, bus);
-              playChordStrum(frets, t + half + quarter, 'up', quarter * 0.9, 0.20, true, bus);
+              playBassRoot(parsedChord, t, useFifth, 0.30, bus, false, frets);
+              playChordStrum(frets, t + half, 'down', quarter * 0.9, 0.20, true, bus);
+              playChordStrum(frets, t + half + quarter, 'up', quarter * 0.9, 0.22, true, bus);
             } else {
-              playPercussiveMute(t, 0.30, bus);
+              playPercussiveMute(t, 0.28, bus);
             }
             break;
 
           case 'funkchop':
             if (b === 0) {
-              playBassRoot(parsedChord, t, false, 0.36, bus);
+              playBassRoot(parsedChord, t, false, 0.30, bus, false, frets);
               playPercussiveMute(t + quarter, 0.18, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.45, 0.21, true, bus);
+              playChordStrum(frets, t + half, 'up', half * 0.45, 0.22, true, bus);
             } else if (isEvenBeat) {
               playPercussiveMute(t, 0.19, bus);
-              playChordStrum(frets, t + half, 'up', half * 0.45, 0.22, true, bus);
+              playChordStrum(frets, t + half, 'up', half * 0.45, 0.23, true, bus);
             } else {
-              playPercussiveMute(t, 0.30, bus);
-              playChordStrum(frets, t + beatSec * 0.75, 'up', quarter * 0.85, 0.20, true, bus);
+              playPercussiveMute(t, 0.28, bus);
+              playChordStrum(frets, t + beatSec * 0.75, 'up', quarter * 0.85, 0.21, true, bus);
             }
             break;
 
           case 'marche':
             if (isEvenBeat) {
-              playBassRoot(parsedChord, t, useFifth, 0.38, bus);
+              playBassRoot(parsedChord, t, useFifth, 0.32, bus, false, frets);
             } else {
-              playChordStrum(frets, t, 'down', half * 0.85, 0.24, false, bus);
-              playChordStrum(frets, t + half, 'down', half * 0.85, 0.21, true, bus);
+              playChordStrum(frets, t, 'down', half * 0.85, 0.25, false, bus);
+              playChordStrum(frets, t + half, 'down', half * 0.85, 0.22, true, bus);
             }
             break;
 
+          case 'surf': {
+            const surfBus = getSurfBusNode(bus);
+            if (isEvenBeat) {
+              playBassRoot(parsedChord, t, useFifth, 0.28, surfBus, true, frets);
+              playChordStrum(frets, t + 0.008, 'down', half * 0.95, 0.19, false, surfBus);
+              playChordStrum(frets, t + half, 'up', half * 0.85, 0.18, true, surfBus);
+            } else {
+              playChordStrum(frets, t, 'down', half * 1.1, 0.27, false, surfBus);
+              playChordStrum(frets, t + half, 'up', half * 0.85, 0.19, true, surfBus);
+            }
+            break;
+          }
+
+          case 'surfTremolo': {
+            const surfBus = getSurfBusNode(bus);
+            for (let s = 0; s < 4; s++) {
+              const dir = s % 2 === 0 ? 'down' : 'up';
+              const accentGain = s === 0 ? 0.24 : 0.16;
+              playChordStrum(frets, t + s * quarter, dir, quarter * 1.35, accentGain, s > 0, surfBus);
+            }
+            break;
+          }
+
+          case 'rock': {
+            const rockBus = getRockBusNode(bus);
+            if (isEvenBeat) {
+              playChordStrum(frets, t, 'down', half * 0.95, 0.28, false, rockBus);
+              if (b === 0) {
+                playChordStrum(frets, t + half, 'down', quarter * 0.75, 0.16, false, rockBus);
+                playPercussiveMute(t + half, 0.18, bus);
+              } else {
+                playChordStrum(frets, t + half, 'up', half * 0.85, 0.20, true, rockBus);
+              }
+            } else {
+              playChordStrum(frets, t, 'down', half * 1.05, 0.32, false, rockBus);
+              playChordStrum(frets, t + half, 'up', half * 0.85, 0.21, true, rockBus);
+            }
+            break;
+          }
+
+          case 'rockPunk': {
+            const rockBus = getRockBusNode(bus);
+            const isBackbeat = !isEvenBeat;
+            playChordStrum(frets, t, 'down', half * 0.92, isBackbeat ? 0.33 : 0.26, false, rockBus);
+            playChordStrum(frets, t + half, 'down', half * 0.88, isBackbeat ? 0.25 : 0.22, false, rockBus);
+            break;
+          }
+
           default:
-            if (isEvenBeat) playBassRoot(parsedChord, t, b === 2, 0.35, bus);
-            else playChordStrum(frets, t, 'down', beatSec * 0.72, 0.22, false, bus);
+            if (isEvenBeat) playBassRoot(parsedChord, t, b === 2, 0.30, bus, false, frets);
+            else playChordStrum(frets, t, 'down', beatSec * 0.72, 0.24, false, bus);
             break;
         }
       }
@@ -4933,7 +5117,8 @@
     function previewCurrentStylePattern() {
       const chords = splitChordsText(state.song.base.chordsText);
       const parsed = parseChordSymbol(chords[0] || 'D5') || parseChordSymbol('D5');
-      playBarRhythm(parsed, 0, state.song.base.style, state.song.base.timeSig, state.song.base.bpm, 1);
+      const vIdx = state.song.base.voicings?.[0] || 0;
+      playBarRhythm(parsed, vIdx, state.song.base.style, state.song.base.timeSig, state.song.base.bpm, 1);
     }
 
     // =========================================================================
@@ -5423,14 +5608,17 @@
       return 1;
     }
 
-    function appendChordTokenWithAutoFraction(token) {
+    function appendChordTokenWithAutoFraction(token, voicingIdx = 0) {
       const existing = splitChordsText(state.song.base.chordsText);
       const durations = state.song.base.durations || {};
+      const voicings = state.song.base.voicings || {};
       const nextDur = getNextComplementaryDuration(existing, durations);
       const newIdx = existing.length;
       existing.push(token);
       durations[newIdx] = nextDur;
+      voicings[newIdx] = Math.max(0, parseInt(voicingIdx, 10) || 0);
       state.song.base.durations = durations;
+      state.song.base.voicings = voicings;
       state.song.base.chordsText = existing.join(' - ');
       document.getElementById('base-chords-input').value = state.song.base.chordsText;
       renderBaseChords();
@@ -5971,6 +6159,23 @@
       return `background-color: ${isLight ? pal.lightBg : pal.darkBg}; border-color: ${isLight ? pal.lightBorder : pal.darkBorder};`;
     }
 
+    function cycleSectionChordVoicing(secId, cIdx) {
+      const sec = (state.song.structure || []).find(s => s.id === secId);
+      if (!sec || sec.isBreak) return;
+      const chords = splitChordsText(sec.chordsText);
+      const parsed = parseChordSymbol(chords[cIdx]);
+      if (!parsed || parsed.isSilence) return;
+      const voicings = getChordVoicings(parsed, 16);
+      if (!sec.voicings) sec.voicings = {};
+      const nextIdx = ((sec.voicings[cIdx] || 0) + 1) % voicings.length;
+      sec.voicings[cIdx] = nextIdx;
+      const frets = voicings[nextIdx] || [];
+      if (frets.length) playChordStrum(frets, 0, 'down', 0.9, 0.22);
+      renderStructureList();
+      recordSongHistory();
+      saveLocalState();
+    }
+
     function renderStructureList() {
       const wrap = document.getElementById('structure-list');
       if (!wrap) return;
@@ -6007,11 +6212,14 @@
             `;
           }
           return `
-            <div id="struct-chord-${sIdx}-${cIdx}" class="struct-chord-card th-card border rounded-xl p-2 text-center min-w-[82px] space-y-1">
+            <div id="struct-chord-${sIdx}-${cIdx}" onclick="playChordStrum([${frets.join(',')}], 0, 'down', 0.9, 0.22)" class="struct-chord-card th-card border rounded-xl p-2 text-center min-w-[86px] space-y-1 cursor-pointer">
               <div class="font-serif-title text-sm font-extrabold th-accent leading-tight">${parsed.display} ${dur < 1 ? `<span class="text-[10px]">(${dur})</span>` : ''}</div>
               <div class="text-[10px] italic th-muted leading-tight">${chordToLatin(parsed)}</div>
               ${renderChordSvg(frets, false)}
-              <button type="button" onclick="openChordVariationsModal(${cIdx}, '${sec.id}')" class="w-full th-input border hover:border-amber-500 rounded-md py-0.5 px-1 text-[10px] font-bold th-accent truncate">✨ Variac.</button>
+              <div class="flex items-center gap-1 pt-0.5">
+                <button type="button" onclick="event.stopPropagation(); cycleSectionChordVoicing('${sec.id}', ${cIdx})" title="Cambiar posición en el mástil" class="flex-1 th-input border hover:border-amber-500 rounded-md py-0.5 px-1 text-[10px] font-bold truncate">Pos.${vIdx + 1}/${voicings.length}</button>
+                <button type="button" onclick="event.stopPropagation(); openChordVariationsModal(${cIdx}, '${sec.id}')" title="Variaciones armónicas" class="th-input border hover:border-amber-500 rounded-md py-0.5 px-1.5 text-[10px] font-bold th-accent shrink-0">✨</button>
+              </div>
             </div>
           `;
         }).join('');
@@ -9216,7 +9424,7 @@
                 <div class="text-[11px] italic th-muted">${chordToLatin(parsed)}</div>
               </div>
               ${renderChordSvg(frets, true)}
-              <button type="button" onclick="event.stopPropagation(); sendDictChordToBase('${rawTok}')" class="w-full mt-1 bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-400 rounded-lg py-1 px-1.5 text-[10px] font-bold">+ Rueda</button>
+              <button type="button" onclick="event.stopPropagation(); sendDictChordToBase('${rawTok}', ${vIdx})" class="w-full mt-1 bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-400 rounded-lg py-1 px-1.5 text-[10px] font-bold">+ Rueda</button>
             </div>
           `);
         });
@@ -9226,10 +9434,10 @@
       grid.innerHTML = cards.join('');
     }
 
-    function sendDictChordToBase(rawTok) {
-      appendChordTokenWithAutoFraction(rawTok);
+    function sendDictChordToBase(rawTok, vIdx = 0) {
+      appendChordTokenWithAutoFraction(rawTok, vIdx);
       const parsed = parseChordSymbol(rawTok);
-      showToast(`✅ ${parsed ? parsed.display : rawTok} enviado a la Rueda Base`);
+      showToast(`✅ ${parsed ? parsed.display : rawTok} (Pos. ${vIdx + 1}) enviado a la Rueda Base`);
     }
 
     function resetFretboardDetector() {
